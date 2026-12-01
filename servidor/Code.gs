@@ -69,7 +69,7 @@ function num_(v) {
 }
 function ler_(nome) {
   if (LIDO_[nome]) return LIDO_[nome];
-  var cache = CACHE_ABAS[nome] ? CacheService.getScriptCache() : null, chave = 'aba_v3_' + nome;
+  var cache = CACHE_ABAS[nome] ? CacheService.getScriptCache() : null, chave = 'aba_v4_' + nome;
   if (cache) {
     var j = cache.get(chave);
     if (j) return (LIDO_[nome] = JSON.parse(j));
@@ -164,7 +164,7 @@ function estado_(quem) {
   var meu = quem.tipo === 'fornecedor' ? quem.fornecedor : null;
   var forn = ler_('FORNECEDORES').filter(function (f) { return sim_(f.ativo) && (!meu || txt_(f.id) === meu) && podeVer_(f, quem); }).map(function (f) {
     var tp = txt_(f.tipo).toUpperCase();
-    var o = { id: txt_(f.id), nome: txt_(f.nome), grupo: txt_(f.grupo), tem_pedido: sim_(f.tem_pedido), taxa: num_(f.taxa_coleta), fechamento: txt_(f.fechamento), kg: tp === 'KG' || tp === 'UN' || tp === 'AC', un: tp === 'UN', mensal: tp === 'UN' && txt_(f.fechamento).toUpperCase() === 'MENSAL' };
+    var o = { id: txt_(f.id), nome: txt_(f.nome), grupo: txt_(f.grupo), tem_pedido: sim_(f.tem_pedido), taxa: num_(f.taxa_coleta), fechamento: txt_(f.fechamento), kg: tp === 'KG' || tp === 'UN' || tp === 'AC' || tp === 'PL', un: tp === 'UN', pl: tp === 'PL', mensal: tp === 'UN' && txt_(f.fechamento).toUpperCase() === 'MENSAL' };
     if (tp === 'AC') { o.gd = true; o.ap = o.nome.split(' · ')[0]; o.sub = 'Produtor rural · ' + (SUB_AC[o.fechamento.toUpperCase()] || 'acerto acumulado') + ' · nota fiscal depois'; }
     if (!meu) { o.whatsapp = txt_(f.whatsapp).replace(/\D/g, ''); o.contador = txt_(f.contador).replace(/\D/g, ''); o.token = txt_(f.token); }
     return o;
@@ -191,7 +191,7 @@ function estado_(quem) {
   var intr = {}, props = PropertiesService.getScriptProperties();
   forn.forEach(function (f) { if (f.tem_pedido) return; var j = props.getProperty('interesse_' + f.id); if (j) { try { intr[f.id] = JSON.parse(j); } catch (e) {} } });
   var rec = recebimentos_(forn), ac = acumulado_(forn);
-  return { quem: quem, hoje: hoje_(), fornecedores: forn, produtos: prod, pedidos: ped, percas: perc, interesses: intr, receb: rec.receb, un: rec.un, notas: notas_(forn), gd: ac.gd, gdPer: ac.gdPer, gdAc: ac.gdAc };
+  return { quem: quem, hoje: hoje_(), fornecedores: forn, produtos: prod, pedidos: ped, percas: perc, interesses: intr, receb: rec.receb, un: rec.un, pl: rec.pl, notas: notas_(forn), gd: ac.gd, gdPer: ac.gdPer, gdAc: ac.gdAc };
 }
 /* Notas fiscais conferidas na entrada do Plenus (aba NOTAS, gravada na entrada de NF). */
 function notas_(forn) {
@@ -218,9 +218,9 @@ function fornVisivel_(id, quem) {
 }
 /* Recebimentos por peso (KG) e por unidade (UN), agrupados por recebimento. Só dos fornecedores que a pessoa vê. */
 function recebimentos_(forn) {
-  var tipo = {}, receb = [], un = [], g = {};
-  forn.forEach(function (f) { if (f.kg && !f.gd) tipo[f.id] = f.un ? 'UN' : 'KG'; });
-  if (!Object.keys(tipo).length) return { receb: receb, un: un };
+  var tipo = {}, receb = [], un = [], pl = [], g = {};
+  forn.forEach(function (f) { if (f.kg && !f.gd) tipo[f.id] = f.pl ? 'PL' : f.un ? 'UN' : 'KG'; });
+  if (!Object.keys(tipo).length) return { receb: receb, un: un, pl: pl };
   ler_('RECEBIMENTOS').forEach(function (r) {
     var fid = txt_(r.fornecedor), t = tipo[fid];
     if (!t) return;
@@ -228,11 +228,12 @@ function recebimentos_(forn) {
     if (!x) {
       x = g[id] = { id: id, fornecedor: fid, dia: txt_(r.dia).slice(0, 10), em: txt_(r.em), por: txt_(r.por), nf: txt_(r.nf), pago_por: txt_(r.pago_por), pago_em: txt_(r.pago_em) };
       if (t === 'KG') { x.pesagens = txt_(r.pesagens).split(';').map(num_).filter(function (v) { return v > 0; }); x.custo = num_(r.custo); x.custo_ant = num_(r.custo_ant); receb.push(x); }
-      else { x.itens = []; un.push(x); }
+      else { x.itens = []; (t === 'PL' ? pl : un).push(x); }
     }
     if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), custo: num_(r.custo), custo_ant: num_(r.custo_ant) });
+    if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo) });
   });
-  return { receb: receb, un: un };
+  return { receb: receb, un: un, pl: pl };
 }
 /* Produtores com acerto acumulado (tipo AC): entregas e percas em aberto (sem acerto) e os últimos acertos. */
 var SUB_AC = { 'ACERTO NA SEXTA': 'acerto na sexta-feira', 'ACERTO SEMANAL': 'acerto semanal (ou acumulado de 2 semanas)' };
@@ -296,6 +297,17 @@ function contaAc_(f, desc) {
 var SEQ_ = 0;
 function novoId_(pre) {
   return pre + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10) + (SEQ_++);
+}
+/* Dá baixa na troca pendente (PERCAS) do produto, das mais antigas para as mais novas. */
+function baixaTroca_(fid, codigo, n, ag) {
+  ler_('PERCAS').filter(function (x) { return txt_(x.fornecedor) === fid && txt_(x.troca) === 'PENDENTE' && txt_(x.codigo) === codigo; })
+    .sort(function (x, y) { return txt_(x.data) < txt_(y.data) ? -1 : 1; })
+    .forEach(function (x) {
+      if (n <= 0) return;
+      var pend = txt_(x.pend) === '' ? num_(x.qtd) : num_(x.pend), u = Math.min(n, pend);
+      n -= u; pend -= u;
+      gravar_('PERCAS', x._lin, pend ? { pend: pend } : { pend: 0, troca: 'ENTREGUE', troca_em: ag });
+    });
 }
 function qtds_(lista) {
   var m = {};
@@ -411,6 +423,21 @@ function agir_(a, req, quem) {
       if (!lr.length) throw new Error('Conte pelo menos um produto.');
     }
     incluir_('RECEBIMENTOS', lr);
+  } else if (a === 'pl_lancar') {
+    soMercado_(quem);
+    var fp = fornVisivel_(req.fornecedor, quem);
+    if (txt_(fp.tipo).toUpperCase() !== 'PL') throw new Error('Este fornecedor não é por peça e quilo.');
+    var dp = diaRetro_(req), agp = agora_(), idp = novoId_('R'), lp = [], prp = {};
+    ler_('PRODUTOS').forEach(function (p) { if (sim_(p.ativo) && txt_(p.fornecedor) === txt_(fp.id)) prp[txt_(p.codigo)] = p; });
+    (req.itens || []).forEach(function (i) {
+      var p = prp[String(i.codigo)], pc = Math.floor(num_(i.pecas)), kg = Math.round(num_(i.kg) * 1000) / 1000, tq = Math.max(0, Math.floor(num_(i.troca)));
+      if (!p || !(pc > 0)) return;
+      if (pc > 999 || !(kg > 0) || kg > 200 || kg / pc > 8) throw new Error('Peso ou quantidade inválida em ' + txt_(p.nome) + '.');
+      lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: kg, pecas: pc, troca: tq || '', custo: num_(p.custo), custo_ant: num_(p.custo) });
+      if (tq) baixaTroca_(txt_(fp.id), txt_(p.codigo), tq, agp);
+    });
+    if (!lp.length) throw new Error('Informe pelo menos um queijo.');
+    incluir_('RECEBIMENTOS', lp);
   } else if (a === 'un_pago' || a === 'receb_excluir' || a === 'un_excluir') {
     soMercado_(quem);
     var linhas = ler_('RECEBIMENTOS').filter(function (r) { return txt_(r.id) === String(req.id); });
@@ -422,6 +449,7 @@ function agir_(a, req, quem) {
       linhas.forEach(function (r) { if (!txt_(r.pago_por)) gravar_('RECEBIMENTOS', r._lin, { pago_por: quem.nome, pago_em: ag2 }); });
     } else {
       if (txt_(linhas[0].pago_por) || txt_(linhas[0].nf)) throw new Error('Recebimento já pago ou com nota não pode ser excluído.');
+      if (linhas.some(function (r) { return num_(r.troca) > 0; })) throw new Error('Este recebimento tem troca lançada; peça para a gestão corrigir.');
       if (txt_(linhas[0].em).slice(0, 10) !== hoje_()) throw new Error('Só dá para excluir o que foi lançado hoje.');
       var sh = aba_('RECEBIMENTOS');
       linhas.map(function (r) { return r._lin; }).sort(function (x, y) { return y - x; }).forEach(function (l) { sh.deleteRow(l); });
