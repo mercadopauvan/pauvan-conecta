@@ -72,6 +72,12 @@ button{cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
 .pass i{width:26px;height:26px;border-radius:50%;border:2px solid var(--l);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:800;flex:none}
 .pass .f{color:var(--t)}.pass .f i{background:var(--g);border-color:var(--g);color:#fff}
 .vazio{text-align:center;color:var(--m);font-size:14px;padding:22px 10px;background:#fff;border-radius:12px}
+.emb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.emb button{background:#fff;border:2px solid var(--l);border-radius:12px;min-height:74px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-weight:800;font-size:14px;white-space:nowrap}
+.emb button small{font-size:12px;font-weight:600;color:var(--m)}
+.emb button.on{border-color:var(--g);background:#EEF6EF;color:var(--g)}
+.emb button.on small{color:var(--g)}
+.tagE{font-size:10px;font-weight:800;color:var(--g);background:var(--ok);border-radius:5px;padding:2px 6px;align-self:flex-start}
 .demo{background:var(--amb);color:var(--am);font-size:12px;font-weight:700;padding:7px 18px;text-align:center}
 </style>
 </head>
@@ -86,9 +92,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = v => 'R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dh = s => { const d = new Date(s); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+const isEmb = k => S.emb.some(m => m.k === k);
 const somaCents = its => its.reduce((s, i) => s + Math.round(i.preco * 100) * i.qtd, 0) / 100; // soma exata, sem arredondar a cesta
 const ST = { montada: ['Montada', 'c1'], cadastrada: ['Cadastrada no Plenus', 'c2'], etiqueta: ['Etiqueta impressa', 'c3'] };
-const S = { tela: 'pin', pin: '', nome: '', erro: '', cestas: [], base: null, filtro: 'todas', ed: null, msg: '' };
+const S = { tela: 'pin', pin: '', nome: '', erro: '', cestas: [], base: null, filtro: 'todas', ed: null, msg: '', emb: [] };
 
 /* ---------- servidor ---------- */
 const lerLS = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -113,7 +120,7 @@ let DCES = [
 function demo(acao, d) {
   const exp = c => ({ id: c.id, nome: c.nome, status: c.status, por: c.por, em: c.em, itens: c.itens.map(([cb, q]) => ({ k: cb, desc: DB[cb][0], preco: DB[cb][1], qtd: q })) });
   if (acao === 'entrar') return d.pin === '0000' ? { ok: false, erro: 'PIN incorreto.' } : { ok: true, nome: 'Celio', token: 'demo' };
-  if (acao === 'inicio') return { ok: true, cestas: DCES.map(exp).map(c => Object.assign(c, { total: somaCents(c.itens) })), base: { em: '2026-12-02T07:34', produtos: 9814 } };
+  if (acao === 'inicio') return { ok: true, cestas: DCES.map(exp).map(c => Object.assign(c, { total: somaCents(c.itens) })), base: { em: '2026-12-02T07:34', produtos: 9814 }, embalagens: [{ k: '29661', desc: 'EMBALAGEM P', preco: 9.99 }, { k: '41515', desc: 'EMBALAGEM M', preco: 5.99 }, { k: '4055', desc: 'EMBALAGEM G', preco: 14.99 }] };
   if (acao === 'produto') { const p = DB[String(d.codigo).trim()]; return p ? { ok: true, k: d.codigo, desc: p[0], preco: p[1] } : { ok: false, erro: 'Código não encontrado na base de produtos ativos.' }; }
   if (acao === 'salvar') { const c = d.cesta; if (c.id) DCES = DCES.map(x => x.id === c.id ? Object.assign(x, { nome: c.nome, itens: c.itens.map(i => [i.k, i.qtd]), status: 'montada' }) : x); else DCES.push({ id: DCES.length + 1, nome: c.nome, status: 'montada', por: S.nome, em: new Date().toISOString(), itens: c.itens.map(i => [i.k, i.qtd]) }); return { ok: true, id: c.id || DCES.length }; }
   return { ok: false, erro: 'ação desconhecida' };
@@ -146,10 +153,11 @@ function telaMontar() {
   const e = S.ed, tot = somaCents(e.itens), q = e.itens.reduce((s, i) => s + i.qtd, 0);
   return hdr(e.id ? 'Editar cesta' : 'Montar cesta', e.id ? 'As mudanças voltam a cesta para "Montada"' : 'Bipe os produtos da cesta', 'lista') + '<div class="w">' +
     '<div class="lab">NOME DA CESTA</div><input class="in" id="nome" placeholder="Ex.: Cesta Natal Família" value="' + esc(e.nome) + '">' +
+    (S.emb.length ? '<div class="lab">EMBALAGEM</div><div class="emb">' + S.emb.map(m => '<button class="' + (e.itens.some(i => i.k === m.k) ? 'on' : '') + '" data-a="emb" data-k="' + esc(m.k) + '">' + esc(m.desc.replace(/^EMBALAGEM\s*/i, 'Embalagem ')) + '<small>' + brl(m.preco) + '</small></button>').join('') + '</div>' : '') +
     '<div class="lab">BIPAR PRODUTO</div><div class="bip"><input class="in" id="cod" inputmode="numeric" placeholder="Bipe ou digite o código"><button class="cam" data-a="cam" title="Ler com a câmera">📷</button></div>' +
     (S.erro ? '<div class="err">' + esc(S.erro) + '</div>' : S.msg ? '<div class="ok">' + esc(S.msg) + '</div>' : '') +
     '<div class="lab">PRODUTOS DA CESTA · ' + q + ' ' + (q === 1 ? 'ITEM' : 'ITENS') + '</div>' +
-    (e.itens.length ? e.itens.map((i, ix) => '<div class="it' + (ix === e.ult ? ' novo' : '') + '"><span class="q">' + i.qtd + 'x</span><div class="n"><b>' + esc(i.desc) + '</b><small>' + brl(i.preco) + ' cada</small></div><span class="p">' + brl(somaCents([i])) + '</span><button class="x" data-a="del" data-k="' + ix + '" title="Excluir">✕</button></div>').join('') : '<div class="vazio">Bipe o primeiro produto.</div>') +
+    (e.itens.length ? e.itens.map((i, ix) => '<div class="it' + (ix === e.ult ? ' novo' : '') + '"><span class="q">' + i.qtd + 'x</span><div class="n">' + (isEmb(i.k) ? '<span class="tagE">EMBALAGEM</span>' : '') + '<b>' + esc(i.desc) + '</b><small>' + brl(i.preco) + ' cada</small></div><span class="p">' + brl(somaCents([i])) + '</span><button class="x" data-a="del" data-k="' + ix + '" title="Excluir">✕</button></div>').join('') : '<div class="vazio">Bipe o primeiro produto.</div>') +
     '</div><div class="rod"><div class="in2"><div class="tt"><span>VALOR DA CESTA</span><b>' + brl(tot) + '</b></div><button class="btn" data-a="fin"' + (e.itens.length ? '' : ' disabled') + '>FINALIZAR</button></div></div>';
 }
 function telaVer() {
@@ -171,7 +179,7 @@ function render() {
 }
 
 /* ---------- ações ---------- */
-async function carregar() { const r = await chamar('inicio'); if (r.ok) { S.cestas = r.cestas.map(c => Object.assign(c, { total: Number(c.total) })); S.base = r.base; S.nome = r.nome || S.nome; } return r.ok; }
+async function carregar() { const r = await chamar('inicio'); if (r.ok) { S.cestas = r.cestas.map(c => Object.assign(c, { total: Number(c.total) })); S.base = r.base; S.emb = (r.embalagens || []).map(e => Object.assign(e, { preco: Number(e.preco) })); S.nome = r.nome || S.nome; } return r.ok; }
 async function login(pin) {
   const r = await chamar('entrar', { pin, aparelho: aparelho() });
   if (r.ok) { S.nome = r.nome; gravarLS('cestas_token', r.token); S.erro = ''; await carregar(); S.tela = 'lista'; } else S.erro = r.erro;
@@ -225,6 +233,12 @@ document.addEventListener('click', async ev => {
   if (a === 'editar') { const c = S.cestas.find(x => x.id === S.ver); S.ed = { id: c.id, nome: c.nome, itens: c.itens.map(i => Object.assign({}, i)) }; S.tela = 'montar'; S.erro = S.msg = ''; }
   if (a === 'del') { const it = S.ed.itens[+k]; if (confirm('Excluir ' + it.desc + ' da cesta?')) { S.ed.itens.splice(+k, 1); S.ed.ult = -1; S.msg = 'Excluído: ' + it.desc; } }
   if (a === 'cam') { abrirCam(); return; }
+  if (a === 'emb') { // uma embalagem por cesta: tocar troca; tocar de novo na escolhida tira
+    const e = S.ed, m = S.emb.find(x => x.k === k), ja = e.itens.some(i => i.k === k);
+    e.itens = e.itens.filter(i => !isEmb(i.k));
+    if (!ja && m) { e.itens.unshift({ k: m.k, desc: m.desc, preco: m.preco, qtd: 1 }); S.msg = m.desc + ' escolhida'; } else S.msg = 'Cesta sem embalagem';
+    S.erro = ''; e.ult = ja ? -1 : 0;
+  }
   if (a === 'fin') {
     const e = S.ed; if (!e.nome.trim()) { S.erro = 'Dê um nome para a cesta.'; render(); return; }
     const r = await chamar('salvar', { cesta: { id: e.id, nome: e.nome.trim(), itens: e.itens } });
