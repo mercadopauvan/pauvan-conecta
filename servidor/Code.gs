@@ -19,7 +19,9 @@ function doPost(e) {
   SS_ = null; ABAS_ = {}; LIDO_ = {}; CAB_ = {};
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    r = rotear_(req);
+    if (req.acao === 'supaEspelhar') r = supaEspelharWeb_(req);
+    else if (supaAtivo_()) r = { ok: false, erro: 'O Pauvan Conecta foi atualizado. Feche e abra o aplicativo de novo.' };
+    else r = rotear_(req);
   } catch (err) {
     r = { ok: false, erro: String((err && err.message) || err) };
   }
@@ -560,4 +562,104 @@ function agir_(a, req, quem) {
 function testePin() {
   var r = UrlFetchApp.fetch(PIN_URL, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ acao: 'conectaPin', pin: 'ab', aparelho: 'teste-conecta' }), muteHttpExceptions: true });
   Logger.log(r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+}
+
+/* ===== CONECTA NO SUPABASE (v13, 02/12/2026) =====
+ * Os dados passam a ficar no Supabase (projeto Pauvan). A função "conecta" de lá roda este mesmo Code.gs sobre o banco.
+ * Esta planilha vira ESPELHO: supaEspelhar copia do banco o que mudou (a cada 5 min e logo depois de cada gravação pelo app).
+ * Editar um valor à mão na planilha vai para o banco (gatilho supaEditou). Inserir ou apagar linha à mão NÃO vai.
+ * Passos (no editor): 1) supaImportar  2) supaLigar.  Voltar atrás: supaDesligar (e voltar o endereço API no index.html).
+ */
+var SUPA_URL = 'https://femgccunajvbadimfrmo.supabase.co';
+var SUPA_PUB = 'sb_publishable_LTPCeZ-Kj1BpI2KdssCGMQ_gH3AMEdX';
+var SUPA_ABAS = ['FORNECEDORES', 'PRODUTOS', 'PESSOAS', 'PEDIDOS', 'ITENS', 'PERCAS', 'RECEBIMENTOS', 'NOTAS', 'ACERTOS'];
+function supaAtivo_() { return PropertiesService.getScriptProperties().getProperty('SUPA_ATIVO') === '1'; }
+function supaRpc_(fn, body) {
+  var r = UrlFetchApp.fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', headers: { apikey: SUPA_PUB, Authorization: 'Bearer ' + SUPA_PUB }, payload: JSON.stringify(body), muteHttpExceptions: true });
+  var t = r.getContentText();
+  if (r.getResponseCode() >= 300) throw new Error(fn + ' ' + r.getResponseCode() + ': ' + t.slice(0, 300));
+  return t ? JSON.parse(t) : null;
+}
+function supaChave_() {
+  var p = PropertiesService.getScriptProperties(), k = p.getProperty('SUPA_CHAVE');
+  if (!k) {
+    k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    if (!supaRpc_('conecta_registrar_chave', { chave: k })) throw new Error('O banco já tem outra chave registrada.');
+    p.setProperty('SUPA_CHAVE', k);
+  }
+  return k;
+}
+function supaVal_(v) { return v instanceof Date ? txt_(v) : v; }
+/* 1) copia as 9 abas e as propriedades interesse_ para o banco */
+function supaImportar() {
+  var k = supaChave_(), ver = 0;
+  SUPA_ABAS.forEach(function (n) {
+    var v = aba_(n).getDataRange().getValues().map(function (l) { return l.map(supaVal_); });
+    while (v.length && !v[v.length - 1].some(function (x) { return x !== '' && x !== null; })) v.pop();
+    if (!v.length) ver = supaRpc_('conecta_importar', { chave: k, aba: n, linhas: [], inicio: 1, limpar: true });
+    for (var i = 0; i < v.length; i += 700) ver = supaRpc_('conecta_importar', { chave: k, aba: n, linhas: v.slice(i, i + 700), inicio: i + 1, limpar: i === 0 });
+    Logger.log(n + ': ' + v.length + ' linhas');
+  });
+  var pr = PropertiesService.getScriptProperties().getProperties(), o = {};
+  Object.keys(pr).forEach(function (x) { if (/^interesse_/.test(x)) o[x] = pr[x]; });
+  supaRpc_('conecta_importar_props', { chave: k, props: o });
+  PropertiesService.getScriptProperties().setProperty('SUPA_VER_ESPELHO', String(ver));
+  Logger.log('Importado. Versão ' + ver);
+}
+/* 2) liga: a partir daqui o app grava no banco e a planilha é espelho */
+function supaLigar() {
+  supaChave_();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (/^supa/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('supaEspelhar').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('supaEditou').forSpreadsheet(SS_ID).onEdit().create();
+  PropertiesService.getScriptProperties().setProperty('SUPA_ATIVO', '1');
+  Logger.log('Ligado.');
+}
+/* voltar atrás: a planilha volta a ser a base do app (antes, rodar supaEspelhar para trazer o último estado) */
+function supaDesligar() {
+  try { supaEspelhar(); } catch (e) { Logger.log(e); }
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (/^supa/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
+  PropertiesService.getScriptProperties().deleteProperty('SUPA_ATIVO');
+  Logger.log('Desligado. Volte o endereço API do index.html para o Apps Script.');
+}
+function supaEspelharWeb_(req) {
+  if (!req.chave || req.chave !== PropertiesService.getScriptProperties().getProperty('SUPA_CHAVE')) return { ok: false, erro: 'chave' };
+  supaEspelhar();
+  return { ok: true };
+}
+/* copia do banco para a planilha as abas que mudaram */
+function supaEspelhar() {
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(25000)) return;
+  try {
+    var p = PropertiesService.getScriptProperties(), desde = Number(p.getProperty('SUPA_VER_ESPELHO') || 0);
+    var r = supaRpc_('conecta_espelho', { chave: supaChave_(), desde: desde });
+    Object.keys(r.abas || {}).forEach(function (n) {
+      var s = aba_(n), ls = r.abas[n], larg = 1, alt = 0;
+      ls.forEach(function (x) { if (x[1].length > larg) larg = x[1].length; if (x[0] > alt) alt = x[0]; });
+      larg = Math.max(larg, s.getLastColumn());
+      var m = [];
+      for (var i = 0; i < alt; i++) m.push(new Array(larg).fill(''));
+      ls.forEach(function (x) { for (var j = 0; j < x[1].length; j++) m[x[0] - 1][j] = x[1][j] === null ? '' : x[1][j]; });
+      while (m.length && !m[m.length - 1].some(function (x) { return x !== ''; })) m.pop();
+      var ult = s.getLastRow();
+      if (ult > m.length) s.getRange(m.length + 1, 1, ult - m.length, Math.max(s.getLastColumn(), 1)).clearContent();
+      if (m.length) {
+        if (s.getMaxColumns() < larg) s.insertColumnsAfter(s.getMaxColumns(), larg - s.getMaxColumns());
+        s.getRange(1, 1, m.length, larg).setValues(m);
+      }
+    });
+    var atual = p.getProperties();
+    Object.keys(atual).forEach(function (x) { if (/^interesse_/.test(x) && !(r.props && r.props[x])) p.deleteProperty(x); });
+    Object.keys(r.props || {}).forEach(function (x) { if (/^interesse_/.test(x) && r.props[x]) p.setProperty(x, r.props[x]); });
+    p.setProperty('SUPA_VER_ESPELHO', String(r.versao));
+  } finally { trava.releaseLock(); }
+}
+/* edição à mão na planilha: manda o valor novo para o banco */
+function supaEditou(e) {
+  if (!e || !e.range || !supaAtivo_()) return;
+  var s = e.range.getSheet(), n = s.getName();
+  if (SUPA_ABAS.indexOf(n) < 0) return;
+  var v = e.range.getValues().map(function (l) { return l.map(supaVal_); });
+  supaRpc_('conecta_editar', { chave: supaChave_(), aba: n, r: e.range.getRow(), c: e.range.getColumn(), v: v });
 }

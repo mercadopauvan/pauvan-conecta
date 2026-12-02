@@ -1,0 +1,105 @@
+// @ts-nocheck
+// Função "conecta" do Pauvan Conecta no Supabase (v13, 02/12/2026). Roda o Code.gs do Conecta (mesmas regras) sobre o banco.
+// O PIN continua sendo conferido no App Pauvan; a planilha PAUVAN CONECTA vira espelho (o Apps Script copia do banco).
+import { criarEnv, embrulhar } from './shim.js';
+
+const SB = Deno.env.get('SUPABASE_URL');
+const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const PIN_URL = 'https://script.google.com/macros/s/AKfycby5E_gkrNjAOsBgpYbrfJvXaKcHqMbTwH8Jb5ma_U-ThOhAFnVstqabM8bbnbJOB4DA/exec';
+const AS_URL = 'https://script.google.com/macros/s/AKfycbzt9FhuIynEsDIbT8eGRFR33OAytFZnF1SWtF4FHTkoM9-bD2OswCBY9RBKUUgcTGznAg/exec';
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+let FAB = null, FAB_MD5 = null, FAB_VISTO = 0, SNAP = null, CHAVE = null;
+
+async function rpc(fn, body) {
+  const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`${fn} ${r.status}: ${t.slice(0, 300)}`);
+  return t ? JSON.parse(t) : null;
+}
+async function motor() { // o Code.gs fica na tabela conecta.codigo (confere a cada 1 min se mudou)
+  if (FAB && Date.now() - FAB_VISTO < 60e3) return FAB;
+  const md5 = await rpc('conecta_fonte_md5', {}); FAB_VISTO = Date.now();
+  if (!FAB || md5 !== FAB_MD5) { const f = await rpc('conecta_fonte', {}); FAB = new Function('env', embrulhar(f.fonte)); FAB_MD5 = f.md5; }
+  return FAB;
+}
+async function chave(nome) { if (nome) return rpc('conecta_chave', { nome }); return CHAVE || (CHAVE = await rpc('conecta_chave', { nome: 'SUPA_CHAVE' })); }
+async function carregar() {
+  const r = await rpc('conecta_carregar', { ver: SNAP ? SNAP.versao : null });
+  if (!r.abas) return SNAP;
+  const abas = {};
+  for (const nome in r.abas) { const rows = []; for (const [linha, v] of r.abas[nome]) rows[linha - 1] = v; for (let i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = []; abas[nome] = rows; }
+  return (SNAP = { versao: r.versao, abas, props: r.props || {} });
+}
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+function depois(pr) { try { EdgeRuntime.waitUntil(pr.catch((e) => console.error(e))); } catch (_) { pr.catch(() => {}); } }
+
+// PIN: o Code.gs pergunta ao App Pauvan de quem é (nomeDoPin_). Aqui a pergunta é feita antes, e a resposta certa fica guardada 6 h (sem guardar o PIN).
+async function resolverPin(req) {
+  const pin = String(req.pin == null ? '' : req.pin).trim();
+  if (String(req.token || '').trim() || !/^\d{4}$/.test(pin)) return null;
+  const aparelho = String(req.aparelho == null ? '' : req.aparelho).trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  const h = await sha('conecta|' + pin + '|' + aparelho);
+  const nome = await rpc('conecta_pin', { h });
+  if (nome) return { nome };
+  let r;
+  try {
+    const resp = await fetch(PIN_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ acao: 'conectaPin', pin, aparelho }), redirect: 'follow' });
+    r = JSON.parse(await resp.text());
+  } catch (_) { return { erro: 'Não consegui conferir o PIN no App Pauvan. Tente de novo.' }; }
+  if (!r || !r.ok || !r.nome) return { erro: (r && r.erro) || 'PIN incorreto.' };
+  await rpc('conecta_pin', { h, nome: String(r.nome), horas: 6 });
+  return { nome: String(r.nome) };
+}
+
+// roda o Code.gs; se gravou, salva tudo de uma vez (se outro gravou no meio, refaz)
+async function executar(fn, pinR) {
+  for (let tent = 0; tent < 4; tent++) {
+    const s = await carregar();
+    const ctx = criarEnv(s, { pinNome: () => { if (!pinR || pinR.erro) throw new Error((pinR && pinR.erro) || 'PIN incorreto.'); return pinR.nome; } });
+    const r = fn((await motor())(ctx.env));
+    if (!ctx.ops.length && !ctx.temProps()) return r;
+    try {
+      const v = await rpc('conecta_gravar', { ops: ctx.ops, props: ctx.propsMud, base: s.versao });
+      const abas = { ...s.abas }; for (const n in ctx.folhas) abas[n] = ctx.folhas[n].rows;
+      const props = { ...s.props }; for (const k in ctx.propsMud) { if (ctx.propsMud[k] == null) delete props[k]; else props[k] = ctx.propsMud[k]; }
+      SNAP = { versao: v, abas, props };
+      depois(espelhar());
+      return r;
+    } catch (e) {
+      if (/CONFLITO_VERSAO/.test(String(e.message))) { SNAP = null; continue; }
+      throw e;
+    }
+  }
+  return { ok: false, erro: 'Muita gente gravando ao mesmo tempo. Tente de novo.' };
+}
+async function espelhar() { // a planilha PAUVAN CONECTA copia o que mudou
+  const k = await chave(); if (!k) return;
+  await fetch(AS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'supaEspelhar', chave: k }), redirect: 'follow' });
+}
+
+// teste: devolve a tela de quem for pedido (sem PIN), só com a chave de teste
+async function teste(req) {
+  const t = await chave('SUPA_TESTE');
+  if (!t || req.teste !== t) return { ok: false, erro: 'teste não liberado' };
+  if (req.req) return executar((m) => m.rodar(req.req), req.pinNome ? { nome: req.pinNome } : null);
+  return executar((m) => m.estadoDe(req.quem));
+}
+
+async function tratar(req) {
+  if (req.acao === 'supaTeste') return teste(req);
+  if (/^supa/.test(String(req.acao || ''))) return { ok: false, erro: 'ação interna' };
+  const pinR = await resolverPin(req);
+  return executar((m) => m.rodar(req), pinR);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  let p = {};
+  try {
+    if (req.method === 'POST') { const t = await req.text(); p = t ? JSON.parse(t) : {}; }
+    else return new Response(JSON.stringify({ ok: true, app: 'PAUVAN CONECTA' }), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
+  } catch (_) { p = {}; }
+  let r;
+  try { r = await tratar(p); } catch (e) { console.error(e); r = { ok: false, erro: 'conecta: ' + String((e && e.message) || e) }; }
+  return new Response(JSON.stringify(r), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
+});
