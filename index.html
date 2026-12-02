@@ -621,8 +621,11 @@ function telaPin() {
   if (DEMO) o += '<div class="s">Demonstração: qualquer PIN de 4 números entra.</div>';
   return o + '</div>';
 }
+const CESTAS_GESTAO = ['celio', 'ana paula', 'amanda']; // quem vê o botão das Cestas Natalinas
 function telaForns() {
   let o = marca('Gestão de fornecedores locais · ' + dataLonga(S.est.hoje), true) + '<div class="w"><div style="font-size:19px;font-weight:700">Olá, ' + esc(S.est.quem.nome) + '</div>';
+  if (S.est.quem.tipo === 'mercado' && CESTAS_GESTAO.indexOf(String(S.est.quem.nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()) > -1)
+    o += '<a href="cestas/" style="border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#7A1F1F,#A32A2A);color:#fff;text-decoration:none"><span style="font-size:34px">🎄</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:17px">Cestas Natalinas</b><small style="font-size:12px;color:#F6DADA">Só gestão · montar e conferir as cestas</small></span><span style="font-size:24px">›</span></a>';
   const grupos = [];
   S.est.fornecedores.forEach(f => { if (grupos.indexOf(f.grupo) < 0) grupos.push(f.grupo); });
   grupos.forEach(g => {

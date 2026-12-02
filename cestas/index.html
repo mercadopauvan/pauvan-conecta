@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7A1F1F">
+<meta name="robots" content="noindex">
+<title>Cestas Natalinas · Pauvan</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#1E5B2F;--r:#8E1F1F;--bg:#F5F3EE;--t:#1B211C;--m:#4A554C;--l:#C9CFC6;--am:#8A4200;--amb:#FDEBD3;--bl:#1D4E89;--blb:#E3EDF9;--ok:#DCEBDD;--vm:#9B1C1C}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font-family:inherit}
+button{cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
+#app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.hdr{background:linear-gradient(135deg,#7A1F1F,#A32A2A);color:#fff;padding:16px 20px 18px;display:flex;flex-direction:column;gap:4px;position:relative}
+.hdr .bk{background:none;border:0;color:#F6DADA;font-size:14px;min-height:30px;text-align:left;padding:0}
+.hdr h1{font-size:21px;margin:0;font-weight:800;display:flex;align-items:center;gap:8px}
+.hdr p{font-size:13px;margin:0;color:#F6DADA}
+.hdr .sr{position:absolute;right:14px;top:14px;background:none;border:1px solid rgba(255,255,255,.55);border-radius:8px;color:#fff;font-size:12px;font-weight:600;min-height:28px;padding:0 10px}
+.w{padding:16px 18px 120px;display:flex;flex-direction:column;gap:12px}
+.lab{font-size:12px;font-weight:700;color:var(--m);letter-spacing:1px}
+.card{background:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.s{font-size:13px;color:var(--m);line-height:1.45}
+.btn{background:var(--g);color:#fff;border:0;border-radius:12px;min-height:56px;font-size:16px;font-weight:800;padding:0 12px;width:100%}
+.btn.b2{background:#fff;color:var(--g);border:1.5px solid var(--g);min-height:50px;font-size:15px}
+.btn.rd{background:var(--r)}
+.btn:disabled{opacity:.45}
+.pin{display:flex;justify-content:center;gap:14px;margin:6px 0}
+.pin i{width:18px;height:18px;border-radius:50%;border:2px solid var(--r)}
+.pin i.on{background:var(--r)}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kp button{min-height:62px;border-radius:12px;border:1px solid var(--l);background:#fff;font-size:24px;font-weight:600}
+.err{background:#FBE4E4;color:var(--vm);border-radius:10px;padding:12px 14px;font-size:14px;font-weight:600}
+.resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.resumo div{background:#fff;border-radius:12px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.resumo b{font-size:24px;font-weight:800}.resumo span{font-size:11px;color:var(--m);font-weight:600;line-height:1.25}
+.tot0{background:linear-gradient(135deg,#1E5B2F,#2F7A44);color:#fff;border-radius:16px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.tot0 span{font-size:13px;font-weight:600;color:#CFE8D4}.tot0 b{font-size:34px;font-weight:800}
+.ces{background:#fff;border:0;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;text-align:left;width:100%}
+.ces .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ces .n b{font-size:15px;line-height:1.25}.ces .n small{font-size:12px;color:var(--m)}
+.ces .v{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.ces .v b{font-size:17px;font-weight:800}
+.chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.c1{background:var(--amb);color:var(--am)}.c2{background:var(--blb);color:var(--bl)}.c3{background:var(--ok);color:var(--g)}
+.fil{display:flex;gap:6px;overflow-x:auto}
+.fil button{border:1px solid var(--l);background:#fff;border-radius:999px;font-size:13px;font-weight:600;min-height:36px;padding:0 12px;white-space:nowrap}
+.fil button.on{background:var(--t);border-color:var(--t);color:#fff}
+.base{font-size:12px;color:var(--m);text-align:center;padding:4px 0}
+.in{width:100%;min-height:52px;border:1.5px solid var(--l);border-radius:12px;padding:0 14px;font-size:17px;font-weight:600;background:#fff}
+.in:focus{outline:none;border-color:var(--g)}
+.bip{display:flex;gap:8px}.bip .in{flex:1;font-size:18px;letter-spacing:.5px}
+.cam{width:64px;min-height:52px;border-radius:12px;border:0;background:var(--g);color:#fff;font-size:24px;flex:none}
+.ok{background:var(--ok);color:var(--g);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700}
+.it{background:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.it .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.it .n b{font-size:14px;line-height:1.3}.it .n small{font-size:12px;color:var(--m)}
+.it .q{font-size:13px;font-weight:800;background:#F1F3EF;border-radius:8px;padding:6px 8px;min-width:34px;text-align:center}
+.it .p{font-weight:800;font-size:15px;min-width:76px;text-align:right}
+.x{width:38px;height:38px;border-radius:10px;border:1px solid #E3B5B5;background:#fff;color:var(--vm);font-size:18px;font-weight:700;flex:none}
+.it.novo{box-shadow:0 0 0 2px #2F7A44}
+.rod{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E6E8E3;padding:10px 18px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+.rod .in2{max-width:444px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.rod .tt{flex:1;display:flex;flex-direction:column}.rod .tt span{font-size:12px;color:var(--m);font-weight:600}.rod .tt b{font-size:30px;font-weight:800;color:var(--g);line-height:1.1}
+.rod .btn{width:auto;flex:none;padding:0 22px}
+.lin{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:7px 0;border-bottom:1px solid #EEF1EC}.lin:last-child{border-bottom:0}
+.lin span{color:var(--m)}
+.big{font-size:40px;font-weight:800;color:var(--g);text-align:center;line-height:1.1}
+.pass{display:flex;flex-direction:column;gap:0}
+.pass div{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:14px;font-weight:600;color:var(--m)}
+.pass i{width:26px;height:26px;border-radius:50%;border:2px solid var(--l);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:800;flex:none}
+.pass .f{color:var(--t)}.pass .f i{background:var(--g);border-color:var(--g);color:#fff}
+.vazio{text-align:center;color:var(--m);font-size:14px;padding:22px 10px;background:#fff;border-radius:12px}
+.demo{background:var(--amb);color:var(--am);font-size:12px;font-weight:700;padding:7px 18px;text-align:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* CESTAS NATALINAS (módulo da gestão do Mercado Pauvan). Independente do Conecta: tabelas e função próprias no Supabase.
+   Quando o App Pauvan for para o Supabase, esta página muda de casa sem mudar nada aqui. */
+const API = 'https://femgccunajvbadimfrmo.supabase.co/functions/v1/cestas';
+const DEMO = new URLSearchParams(location.search).has('demo'); // ?demo = prévia com dados de exemplo
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => 'R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const dh = s => { const d = new Date(s); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+const somaCents = its => its.reduce((s, i) => s + Math.round(i.preco * 100) * i.qtd, 0) / 100; // soma exata, sem arredondar a cesta
+const ST = { montada: ['Montada', 'c1'], cadastrada: ['Cadastrada no Plenus', 'c2'], etiqueta: ['Etiqueta impressa', 'c3'] };
+const S = { tela: 'pin', pin: '', nome: '', erro: '', cestas: [], base: null, filtro: 'todas', ed: null, msg: '' };
+
+/* ---------- servidor ---------- */
+const lerLS = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const gravarLS = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
+function aparelho() { let a = lerLS('conecta_aparelho'); if (!a) { a = crypto.randomUUID ? crypto.randomUUID() : 'a' + Date.now(); gravarLS('conecta_aparelho', a); } return a; }
+async function chamar(acao, dados) {
+  if (DEMO) return demo(acao, dados || {});
+  let r;
+  try { r = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ acao, token: lerLS('cestas_token') }, dados)) })).json(); }
+  catch (e) { r = { ok: false, erro: 'Sem conexão. Tente de novo.' }; }
+  if (r.sair) { gravarLS('cestas_token', ''); S.tela = 'pin'; }
+  return r;
+}
+/* demonstração: alguns produtos de exemplo (no ar, vem da base de cadastros ativos) */
+const DB = { '7891000100103': ['Leite condensado Moça 395 g', 8.99], '7896005800157': ['Panettone Bauducco frutas 500 g', 29.90], '7891910000197': ['Açúcar refinado União 1 kg', 5.49], '7896036090244': ['Azeite extra virgem Gallo 500 ml', 42.90], '7891008121021': ['Pêssego em calda Olé 450 g', 14.79], '7896004000015': ['Arroz Tio João 5 kg', 32.90], '7893500020110': ['Feijão carioca Camil 1 kg', 8.49], '7896102502107': ['Óleo de soja Soya 900 ml', 7.99], '7891149108718': ['Vinho tinto suave Galiotto 750 ml', 24.90], '7892840222949': ['Chocottone Bauducco 500 g', 32.90], '7891095005259': ['Creme de leite Nestlé 200 g', 4.29], '7622210713780': ['Caixa de bombons Lacta 251 g', 15.99], '7896021630257': ['Farofa pronta Yoki 400 g', 7.49], '7896183202187': ['Lentilha Camil 500 g', 11.90], '7891080144918': ['Uva passa preta Kodilar 100 g', 6.79], '7896045107988': ['Ameixa seca Kodilar 150 g', 12.49] };
+let DCES = [
+  { id: 1, nome: 'Cesta Natal Família', status: 'etiqueta', por: 'Celio', em: '2026-12-01T09:12', itens: [['7896005800157', 1], ['7896036090244', 1], ['7891008121021', 2], ['7891149108718', 1], ['7622210713780', 1], ['7891000100103', 2]] },
+  { id: 2, nome: 'Cesta Ceia Completa', status: 'cadastrada', por: 'Amanda', em: '2026-12-01T15:40', itens: [['7896004000015', 1], ['7893500020110', 2], ['7896102502107', 2], ['7896021630257', 1], ['7896183202187', 1], ['7892840222949', 1]] },
+  { id: 3, nome: 'Cesta Doce Natal', status: 'montada', por: 'Ana Paula', em: '2026-12-02T10:05', itens: [['7892840222949', 1], ['7622210713780', 2], ['7891000100103', 3], ['7891095005259', 2], ['7891080144918', 1]] },
+  { id: 4, nome: 'Cesta Natal Econômica', status: 'montada', por: 'Celio', em: '2026-12-02T11:30', itens: [['7896004000015', 1], ['7893500020110', 1], ['7891910000197', 2], ['7896102502107', 1], ['7896005800157', 1]] }
+];
+function demo(acao, d) {
+  const exp = c => ({ id: c.id, nome: c.nome, status: c.status, por: c.por, em: c.em, itens: c.itens.map(([cb, q]) => ({ k: cb, desc: DB[cb][0], preco: DB[cb][1], qtd: q })) });
+  if (acao === 'entrar') return d.pin === '0000' ? { ok: false, erro: 'PIN incorreto.' } : { ok: true, nome: 'Celio', token: 'demo' };
+  if (acao === 'inicio') return { ok: true, cestas: DCES.map(exp).map(c => Object.assign(c, { total: somaCents(c.itens) })), base: { em: '2026-12-02T07:34', produtos: 9814 } };
+  if (acao === 'produto') { const p = DB[String(d.codigo).trim()]; return p ? { ok: true, k: d.codigo, desc: p[0], preco: p[1] } : { ok: false, erro: 'Código não encontrado na base de produtos ativos.' }; }
+  if (acao === 'salvar') { const c = d.cesta; if (c.id) DCES = DCES.map(x => x.id === c.id ? Object.assign(x, { nome: c.nome, itens: c.itens.map(i => [i.k, i.qtd]), status: 'montada' }) : x); else DCES.push({ id: DCES.length + 1, nome: c.nome, status: 'montada', por: S.nome, em: new Date().toISOString(), itens: c.itens.map(i => [i.k, i.qtd]) }); return { ok: true, id: c.id || DCES.length }; }
+  return { ok: false, erro: 'ação desconhecida' };
+}
+
+/* ---------- telas ---------- */
+function hdr(tit, sub, volta) {
+  return '<div class="hdr">' + (volta ? '<button class="bk" data-a="' + volta + '">‹ Voltar</button>' : '') + '<h1>🎄 ' + esc(tit) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') +
+    (S.tela === 'lista' ? '<button class="sr" data-a="conecta">‹ Conecta</button>' : '') + '</div>';
+}
+function telaPin() {
+  return hdr('Cestas Natalinas', 'Módulo da gestão · Mercado Pauvan') + '<div class="w">' +
+    '<b style="font-size:20px">Acesso da gestão</b><div class="s">Use o mesmo PIN do App Pauvan.</div>' +
+    (S.erro ? '<div class="err">' + esc(S.erro) + '</div>' : '') +
+    '<div class="pin">' + [0, 1, 2, 3].map(i => '<i class="' + (S.pin.length > i ? 'on' : '') + '"></i>').join('') + '</div>' +
+    '<div class="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : '<button data-a="k" data-k="' + k + '">' + k + '</button>').join('') + '</div></div>';
+}
+function telaLista() {
+  const cs = S.cestas, n = st => cs.filter(c => c.status === st).length;
+  const vis = S.filtro === 'todas' ? cs : cs.filter(c => c.status === S.filtro);
+  return hdr('Cestas Natalinas', 'Olá, ' + S.nome) + '<div class="w">' +
+    '<div class="tot0"><div style="display:flex;flex-direction:column"><span>CESTAS CRIADAS</span><b>' + cs.length + '</b></div><span style="text-align:right">Natal 2026</span></div>' +
+    '<div class="resumo"><div><b>' + n('montada') + '</b><span>Montadas</span></div><div><b>' + n('cadastrada') + '</b><span>Cadastradas no Plenus</span></div><div><b>' + n('etiqueta') + '</b><span>Etiqueta impressa</span></div></div>' +
+    '<button class="btn rd" data-a="nova">+ MONTAR NOVA CESTA</button>' +
+    '<div class="fil">' + [['todas', 'Todas'], ['montada', 'Montadas'], ['cadastrada', 'Cadastradas'], ['etiqueta', 'Com etiqueta']].map(f => '<button class="' + (S.filtro === f[0] ? 'on' : '') + '" data-a="fil" data-k="' + f[0] + '">' + f[1] + '</button>').join('') + '</div>' +
+    (vis.length ? vis.map(c => '<button class="ces" data-a="abrir" data-k="' + c.id + '"><div class="n"><b>' + esc(c.nome) + '</b><small>' + c.itens.reduce((s, i) => s + i.qtd, 0) + ' itens · ' + esc(c.por) + ' · ' + dh(c.em) + '</small></div><div class="v"><b>' + brl(c.total) + '</b><span class="chip ' + ST[c.status][1] + '">' + ST[c.status][0] + '</span></div></button>').join('') : '<div class="vazio">Nenhuma cesta aqui ainda.</div>') +
+    '<div class="base">Base de produtos atualizada em ' + (S.base ? dh(S.base.em).replace(' ', ' às ') + ' · ' + S.base.produtos.toLocaleString('pt-BR') + ' produtos' : '—') + '</div></div>';
+}
+function telaMontar() {
+  const e = S.ed, tot = somaCents(e.itens), q = e.itens.reduce((s, i) => s + i.qtd, 0);
+  return hdr(e.id ? 'Editar cesta' : 'Montar cesta', e.id ? 'As mudanças voltam a cesta para "Montada"' : 'Bipe os produtos da cesta', 'lista') + '<div class="w">' +
+    '<div class="lab">NOME DA CESTA</div><input class="in" id="nome" placeholder="Ex.: Cesta Natal Família" value="' + esc(e.nome) + '">' +
+    '<div class="lab">BIPAR PRODUTO</div><div class="bip"><input class="in" id="cod" inputmode="numeric" placeholder="Bipe ou digite o código"><button class="cam" data-a="cam" title="Ler com a câmera">📷</button></div>' +
+    (S.erro ? '<div class="err">' + esc(S.erro) + '</div>' : S.msg ? '<div class="ok">' + esc(S.msg) + '</div>' : '') +
+    '<div class="lab">PRODUTOS DA CESTA · ' + q + ' ' + (q === 1 ? 'ITEM' : 'ITENS') + '</div>' +
+    (e.itens.length ? e.itens.map((i, ix) => '<div class="it' + (ix === e.ult ? ' novo' : '') + '"><span class="q">' + i.qtd + 'x</span><div class="n"><b>' + esc(i.desc) + '</b><small>' + brl(i.preco) + ' cada</small></div><span class="p">' + brl(somaCents([i])) + '</span><button class="x" data-a="del" data-k="' + ix + '" title="Excluir">✕</button></div>').join('') : '<div class="vazio">Bipe o primeiro produto.</div>') +
+    '</div><div class="rod"><div class="in2"><div class="tt"><span>VALOR DA CESTA</span><b>' + brl(tot) + '</b></div><button class="btn" data-a="fin"' + (e.itens.length ? '' : ' disabled') + '>FINALIZAR</button></div></div>';
+}
+function telaVer() {
+  const c = S.cestas.find(x => x.id === S.ver); if (!c) return telaLista();
+  const ord = ['montada', 'cadastrada', 'etiqueta'], at = ord.indexOf(c.status);
+  return hdr(c.nome, 'Montada por ' + c.por + ' em ' + dh(c.em), 'lista') + '<div class="w">' +
+    (S.msg ? '<div class="ok">' + esc(S.msg) + '</div>' : '') +
+    '<div class="card"><span class="lab" style="text-align:center">VALOR DA CESTA</span><div class="big">' + brl(c.total) + '</div><div class="s" style="text-align:center">' + c.itens.reduce((s, i) => s + i.qtd, 0) + ' itens · soma dos preços de venda</div></div>' +
+    '<div class="card"><div class="lab">ANDAMENTO</div><div class="pass">' + [['Montada no app', 'montada'], ['Cadastrada no Plenus', 'cadastrada'], ['Etiqueta impressa', 'etiqueta']].map((p, ix) => '<div class="' + (ix <= at ? 'f' : '') + '"><i>' + (ix <= at ? '✓' : ix + 1) + '</i>' + p[0] + '</div>').join('') + '</div></div>' +
+    '<div class="card"><div class="lab">PRODUTOS</div>' + c.itens.map(i => '<div class="lin"><span>' + i.qtd + 'x ' + esc(i.desc) + '</span><b>' + brl(somaCents([i])) + '</b></div>').join('') + '</div>' +
+    (c.status === 'montada' ? '<button class="btn b2" data-a="editar">EDITAR CESTA</button>' : '<div class="s" style="text-align:center">Já cadastrada no Plenus. Para mudar, fale com o Celio.</div>') +
+    '<button class="btn" data-a="lista">VOLTAR PARA A LISTA</button></div>';
+}
+function render() {
+  const h = S.tela === 'carregando' ? hdr('Cestas Natalinas', 'Carregando…') : { pin: telaPin, lista: telaLista, montar: telaMontar, ver: telaVer }[S.tela]();
+  $('#app').innerHTML = (DEMO ? '<div class="demo">PRÉVIA · dados de exemplo</div>' : '') + h;
+  const c = $('#cod'); if (c) { c.focus(); c.onkeydown = ev => { if (ev.key === 'Enter') bipar(c.value); }; }
+  const n = $('#nome'); if (n) n.oninput = () => { S.ed.nome = n.value; };
+}
+
+/* ---------- ações ---------- */
+async function carregar() { const r = await chamar('inicio'); if (r.ok) { S.cestas = r.cestas.map(c => Object.assign(c, { total: Number(c.total) })); S.base = r.base; S.nome = r.nome || S.nome; } return r.ok; }
+async function login(pin) {
+  const r = await chamar('entrar', { pin, aparelho: aparelho() });
+  if (r.ok) { S.nome = r.nome; gravarLS('cestas_token', r.token); S.erro = ''; await carregar(); S.tela = 'lista'; } else S.erro = r.erro;
+  return r.ok;
+}
+/* câmera: lê o código de barras pelo celular (Chrome/Android) */
+let CAM = null;
+async function abrirCam() {
+  if (!('BarcodeDetector' in window)) { S.erro = 'Este celular não lê código pela câmera aqui. Use o leitor ou digite o código.'; render(); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'upc_a', 'upc_e', 'itf'] });
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const d = document.createElement('div'); d.id = 'camv';
+    d.innerHTML = '<div style="position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column"><video playsinline autoplay muted style="flex:1;object-fit:cover"></video><div style="position:absolute;left:12%;right:12%;top:40%;height:20%;border:3px solid #A9E824;border-radius:12px"></div><button data-a="camfecha" style="position:absolute;bottom:24px;left:20px;right:20px;min-height:54px;border-radius:12px;border:0;font-size:16px;font-weight:800">FECHAR CÂMERA</button></div>';
+    document.body.appendChild(d); const v = d.querySelector('video'); v.srcObject = st;
+    CAM = { st, d, vivo: true };
+    const ciclo = async () => {
+      if (!CAM || !CAM.vivo) return;
+      try { const r = await det.detect(v); if (r.length) { const c = r[0].rawValue; pararCam(); if (navigator.vibrate) navigator.vibrate(80); await bipar(c); return; } } catch (e) {}
+      setTimeout(ciclo, 180);
+    };
+    v.onloadedmetadata = ciclo;
+  } catch (e) { pararCam(); S.erro = 'Não consegui abrir a câmera. Libere a câmera para este site ou use o leitor.'; render(); }
+}
+function pararCam() { if (!CAM) return; CAM.vivo = false; CAM.st.getTracks().forEach(t => t.stop()); CAM.d.remove(); CAM = null; }
+async function bipar(cod) {
+  cod = String(cod || '').replace(/\D/g, ''); if (!cod) return;
+  S.erro = ''; S.msg = '';
+  const r = await chamar('produto', { codigo: cod });
+  if (!r.ok) { S.erro = r.erro; render(); return; }
+  const e = S.ed, ix = e.itens.findIndex(i => i.k === r.k);
+  if (ix > -1) { e.itens[ix].qtd++; e.ult = ix; S.msg = '+1 ' + r.desc + ' (agora ' + e.itens[ix].qtd + ')'; }
+  else { e.itens.push({ k: r.k, desc: r.desc, preco: r.preco, qtd: 1 }); e.ult = e.itens.length - 1; S.msg = 'Entrou: ' + r.desc; }
+  render();
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, k = b.dataset.k;
+  if (a === 'k') {
+    if (k === '⌫') S.pin = S.pin.slice(0, -1); else if (S.pin.length < 4) S.pin += k;
+    if (S.pin.length === 4) { render(); await login(S.pin); S.pin = ''; }
+    render(); return;
+  }
+  if (a === 'sair') { gravarLS('cestas_token', ''); S.tela = 'pin'; }
+  if (a === 'conecta') { location.href = '../'; return; }
+  if (a === 'camfecha') { pararCam(); }
+  if (a === 'lista') { S.tela = 'lista'; S.erro = S.msg = ''; await carregar(); }
+  if (a === 'fil') S.filtro = k;
+  if (a === 'nova') { S.ed = { id: null, nome: '', itens: [] }; S.tela = 'montar'; S.erro = S.msg = ''; }
+  if (a === 'abrir') { S.ver = +k; S.tela = 'ver'; S.msg = ''; }
+  if (a === 'editar') { const c = S.cestas.find(x => x.id === S.ver); S.ed = { id: c.id, nome: c.nome, itens: c.itens.map(i => Object.assign({}, i)) }; S.tela = 'montar'; S.erro = S.msg = ''; }
+  if (a === 'del') { const it = S.ed.itens[+k]; if (confirm('Excluir ' + it.desc + ' da cesta?')) { S.ed.itens.splice(+k, 1); S.ed.ult = -1; S.msg = 'Excluído: ' + it.desc; } }
+  if (a === 'cam') { abrirCam(); return; }
+  if (a === 'fin') {
+    const e = S.ed; if (!e.nome.trim()) { S.erro = 'Dê um nome para a cesta.'; render(); return; }
+    const r = await chamar('salvar', { cesta: { id: e.id, nome: e.nome.trim(), itens: e.itens } });
+    if (!r.ok) { S.erro = r.erro; render(); return; }
+    await carregar(); S.ver = r.id; S.tela = 'ver'; S.msg = 'Cesta finalizada e gravada.';
+  }
+  render();
+});
+(async () => {
+  if (DEMO) { render(); return; }
+  S.tela = 'carregando'; render();
+  if (lerLS('cestas_token') && await carregar()) { S.tela = 'lista'; render(); return; }
+  const pinConecta = lerLS('conecta_auth'); // quem já entrou no Conecta com PIN não precisa digitar de novo
+  S.tela = 'pin';
+  if (/^\d{4}$/.test(pinConecta)) { S.erro = ''; await login(pinConecta); if (S.tela !== 'lista') S.erro = ''; }
+  render();
+})();
+</script>
+</body>
+</html>
