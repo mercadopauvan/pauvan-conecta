@@ -147,7 +147,17 @@ button{font-family:inherit;cursor:pointer;color:inherit;-webkit-tap-highlight-co
 </head>
 <body>
 <div id="app"></div>
+<!-- MANUTENCAO: para desligar, apagar este bloco e a linha "if (MANUTENCAO)" abaixo -->
+<div id="manut" style="position:fixed;inset:0;z-index:2147483647;background:#f4f7f1;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Arial,sans-serif;text-align:center">
+<div style="max-width:340px;background:#fff;border-radius:18px;padding:30px 24px;box-shadow:0 4px 18px rgba(0,0,0,.08)">
+<div style="font-size:54px;line-height:1">🛠️</div>
+<div style="font-size:22px;font-weight:bold;color:#2e5b1e;margin:14px 0 8px">Pauvan Conecta em manutenção</div>
+<div style="font-size:16px;color:#444;line-height:1.45">Estamos melhorando o sistema para ele ficar mais rápido.<br><br>Por enquanto não é possível lançar nada. Volte daqui a pouco.</div>
+<div style="font-size:13px;color:#888;margin-top:18px">Mercado Pauvan</div>
+</div></div>
 <script>
+const MANUTENCAO = true;
+if (MANUTENCAO) throw 'manutencao';
 /* Endereço do servidor (Apps Script). Vazio = modo demonstração, nada é gravado na planilha. */
 const API = 'https://script.google.com/macros/s/AKfycbzt9FhuIynEsDIbT8eGRFR33OAytFZnF1SWtF4FHTkoM9-bD2OswCBY9RBKUUgcTGznAg/exec';
 
