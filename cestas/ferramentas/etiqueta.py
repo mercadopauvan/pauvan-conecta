@@ -18,25 +18,31 @@ def cesta_icone(c,x,y,s):  # marcador do desenho do Gemini (no ar entra a imagem
 def etiqueta(c,x0,y0,ce):
     x,y,w,h=x0+GAP,y0+GAP,CW-2*GAP,CH-2*GAP
     c.setStrokeColorRGB(.8,.8,.8); c.setLineWidth(.4); c.roundRect(x,y,w,h,2.5*mm)
-    p=3.5*mm; ic=15*mm
-    cesta_icone(c,x+w-p-ic,y+h-p-ic*1.05,ic)
-    c.setFillColorRGB(.55,.12,.12); c.setFont('B',12); c.drawString(x+p,y+h-p-11,ce['nome'][:30])
+    p=3.5*mm; ic=27*mm if ce.get('foto') else 15*mm
+    topo=y+h-p-14  # abaixo do nome
+    if ce.get('foto'): c.drawImage(ce['foto'],x+w-p-ic,topo-ic,ic,ic,preserveAspectRatio=True,mask='auto')
+    else: cesta_icone(c,x+w-p-ic,y+h-p-ic*1.05,ic)
+    c.setFillColorRGB(.55,.12,.12); c.setFont('B',12); c.drawString(x+p,y+h-p-11,ce['nome'].upper()[:30])
     c.setFillColorRGB(.1,.1,.1)
-    its=[f"{i['qtd']}x {i['desc']}" for i in ce['itens']]
-    area=(y+h-p-21)-(y+p+18.5*mm)  # espaço entre o nome e o código de barras
-    larg=w-2*p-ic-2*mm  # o desenho fica no canto; a lista não passa por baixo dele
-    duas=False
-    for fs in (8.5,8,7.5,7,6.5,6):
-        if len(its)*(fs+1.8)<=area: break
-    else:
-        duas=True
-        for fs in (7,6.5,6,5.5,5):
-            if ((len(its)+1)//2)*(fs+1.6)<=area: break
-    colw=larg/2 if duas else larg
-    c.setFont('R',fs); top=y+h-p-21-fs*.2; n=(len(its)+1)//2 if duas else len(its)
-    for k,t in enumerate(its):
-        col,lin=(k//n,k%n) if duas else (0,k)
-        mx=int(colw/(fs*.55)); c.drawString(x+p+col*colw,top-lin*(fs+(1.6 if duas else 1.8)),t if len(t)<=mx else t[:mx-1]+'…')
+    its=[f"{int(float(i['qtd']))}x {i['desc'].rstrip('*').strip()}" for i in ce['itens']]
+    larg=w-2*p-ic-3*mm  # a lista não encosta na foto
+    area=(topo-2)-(y+p+18.5*mm)
+    def quebra(t,fs):  # quebra o nome em linhas que cabem na largura (continuação recuada)
+        ls=[];pal=t.split();cur=''
+        for p_ in pal:
+            tent=cur+' '+p_ if cur else p_
+            if c.stringWidth(tent,'R',fs)<=larg or not cur: cur=tent
+            else: ls.append(cur); cur='   '+p_
+        ls.append(cur); return ls
+    fs=8.5
+    while True:
+        linhas=[l for t in its for l in quebra(t,fs)]
+        if len(linhas)*(fs+1.6)<=area or fs<=5.5: break
+        fs-=.25
+    c.setFont('R',fs)
+    for k,t in enumerate(linhas):
+        while c.stringWidth(t,'R',fs)>larg: t=t[:-2]+'…'
+        c.drawString(x+p,topo-fs-k*(fs+1.6),t)
     # rodapé: código de barras (SKU) e valor grande
     cod=ce.get('codigo') or cod_barras(ce['sku'])
     bc=code128.Code128(cod,barHeight=13*mm,barWidth=.42*mm,humanReadable=False)
