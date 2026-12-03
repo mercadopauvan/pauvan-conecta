@@ -38,11 +38,16 @@ def etiqueta(c,x0,y0,ce):
         col,lin=(k//n,k%n) if duas else (0,k)
         mx=int(colw/(fs*.55)); c.drawString(x+p+col*colw,top-lin*(fs+(1.6 if duas else 1.8)),t if len(t)<=mx else t[:mx-1]+'…')
     # rodapé: código de barras (SKU) e valor grande
-    bc=code128.Code128(ce['sku'],barHeight=13*mm,barWidth=.42*mm,humanReadable=False)
+    cod=ce.get('codigo') or cod_barras(ce['sku'])
+    bc=code128.Code128(cod,barHeight=13*mm,barWidth=.42*mm,humanReadable=False)
     bx,by=x+p,y+p+3.2*mm; bc.drawOn(c,bx-bc.lquiet,by)
-    c.setFont('R',7); c.drawCentredString(bx+bc.width/2-bc.lquiet,y+p,ce['sku'])
+    c.setFont('R',7); c.drawCentredString(bx+bc.width/2-bc.lquiet,y+p,cod)
     c.setFillColorRGB(.12,.36,.18); c.setFont('B',25); c.drawRightString(x+w-p,y+p+4*mm,brl(ce['total']))
     c.setFont('R',6.5); c.setFillColorRGB(.3,.3,.3); c.drawRightString(x+w-p,y+p+13.5*mm,'VALOR DA CESTA')
+def cod_barras(sku):
+    # código interno do Plenus = SKU + dígito verificador (módulo 10, pesos 3/1 da direita)
+    d=[int(x) for x in str(sku)][::-1]
+    return f"{sku}{(10-sum(v*(3 if i%2==0 else 1) for i,v in enumerate(d))%10)%10}"
 def gerar(cestas,saida):
     c=canvas.Canvas(saida,pagesize=A4); c.setTitle('Etiquetas Cestas Natalinas')
     for k,ce in enumerate(cestas):

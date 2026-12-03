@@ -19,7 +19,14 @@ async function rpc(fn, body) {
 async function motor() { // o Code.gs fica na tabela conecta.codigo (confere a cada 1 min se mudou)
   if (FAB && Date.now() - FAB_VISTO < 60e3) return FAB;
   const md5 = await rpc('conecta_fonte_md5', {}); FAB_VISTO = Date.now();
-  if (!FAB || md5 !== FAB_MD5) { const f = await rpc('conecta_fonte', {}); FAB = new Function('env', embrulhar(f.fonte)); FAB_MD5 = f.md5; }
+  if (!FAB || md5 !== FAB_MD5) {
+    const f = await rpc('conecta_fonte', {});
+    let fonte = f.fonte; // pode ser o próprio código ou o endereço do Code.gs num commit do GitHub
+    if (/^https:\/\/raw\.githubusercontent\.com\/mercadopauvan\/pauvan-conecta\/[0-9a-f]{7,40}\/servidor\/Code\.gs$/.test(fonte.trim())) {
+      const r = await fetch(fonte.trim()); if (!r.ok) throw new Error('não consegui baixar o Code.gs (' + r.status + ')'); fonte = await r.text();
+    }
+    FAB = new Function('env', embrulhar(fonte)); FAB_MD5 = f.md5;
+  }
   return FAB;
 }
 async function chave(nome) { if (nome) return rpc('conecta_chave', { nome }); return CHAVE || (CHAVE = await rpc('conecta_chave', { nome: 'SUPA_CHAVE' })); }
