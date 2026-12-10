@@ -186,9 +186,9 @@ function estado_(quem) {
   });
   var ehGd = {};
   forn.forEach(function (f) { if (f.gd) ehGd[f.id] = 1; });
-  var perc = ler_('PERCAS').filter(function (p) { return !ehGd[txt_(p.fornecedor)] && (!meu || txt_(p.fornecedor) === meu) && (txt_(p.data) >= corte || txt_(p.troca) === 'PENDENTE'); }).map(function (p) {
+  var perc = ler_('PERCAS').filter(function (p) { return !ehGd[txt_(p.fornecedor)] && (!meu || txt_(p.fornecedor) === meu) && (txt_(p.data) >= corte || txt_(p.troca) === 'PENDENTE' || (txt_(p.troca) === 'DESCONTO' && !txt_(p.acerto))); }).map(function (p) {
     var tr = txt_(p.troca);
-    return { id: txt_(p.id), data: txt_(p.data), fornecedor: txt_(p.fornecedor), codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: num_(p.qtd), custo: num_(p.custo), motivo: txt_(p.motivo), por: txt_(p.lancado_por), troca: tr, pend: tr === 'PENDENTE' ? (txt_(p.pend) === '' ? num_(p.qtd) : num_(p.pend)) : 0, troca_em: txt_(p.troca_em) };
+    return { id: txt_(p.id), data: txt_(p.data), fornecedor: txt_(p.fornecedor), codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: num_(p.qtd), custo: num_(p.custo), motivo: txt_(p.motivo), por: txt_(p.lancado_por), troca: tr, pend: tr === 'PENDENTE' ? (txt_(p.pend) === '' ? num_(p.qtd) : num_(p.pend)) : 0, troca_em: txt_(p.troca_em), acerto: txt_(p.acerto) };
   });
   var intr = {}, props = PropertiesService.getScriptProperties();
   forn.forEach(function (f) { if (f.tem_pedido) return; var j = props.getProperty('interesse_' + f.id); if (j) { try { intr[f.id] = JSON.parse(j); } catch (e) {} } });
@@ -546,11 +546,20 @@ function agir_(a, req, quem) {
     });
     if (!novas.length) throw new Error('Informe a quantidade da perca.');
     incluir_('PERCAS', novas);
+  } else if (a === 'pl_perca') { // Puro Leite: perca por peso, descontada na próxima NF (coluna acerto = nº da NF que descontou)
+    soMercado_(quem);
+    var fpp = forn_(req.fornecedor), kgp = Math.round(num_(req.kg) * 1000) / 1000;
+    if (!fpp) throw new Error('Fornecedor não encontrado.');
+    var pp = ler_('PRODUTOS').filter(function (p) { return txt_(p.fornecedor) === txt_(fpp.id) && txt_(p.codigo) === String(req.codigo); })[0];
+    if (!pp) throw new Error('Produto não encontrado.');
+    if (!(kgp > 0) || kgp > 50) throw new Error('Informe o peso da perca.');
+    incluir_('PERCAS', [{ id: novoId_('X'), data: hoje_(), fornecedor: txt_(fpp.id), codigo: txt_(pp.codigo), nome: txt_(pp.nome), qtd: kgp, custo: num_(pp.custo), motivo: String(req.motivo || 'Vencido').slice(0, 30), lancado_por: quem.nome, lancado_em: agora_(), troca: 'DESCONTO', pend: '', acerto: '' }]);
   } else if (a === 'perca_excluir') {
     soMercado_(quem);
     var x = ler_('PERCAS').filter(function (p) { return txt_(p.id) === String(req.id); })[0];
     if (!x) throw new Error('Perca não encontrada.');
     if (txt_(x.data) !== hoje_() && quem.perfil !== 'GESTAO') throw new Error('Só a gestão exclui perca de outro dia.');
+    if (txt_(x.acerto)) throw new Error('Esta perca já foi descontada na NF ' + txt_(x.acerto) + '.');
     aba_('PERCAS').deleteRow(x._lin);
     sujo_('PERCAS');
   } else {
