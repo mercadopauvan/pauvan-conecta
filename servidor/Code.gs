@@ -166,7 +166,7 @@ function estado_(quem) {
   var meu = quem.tipo === 'fornecedor' ? quem.fornecedor : null;
   var forn = ler_('FORNECEDORES').filter(function (f) { return sim_(f.ativo) && (!meu || txt_(f.id) === meu) && podeVer_(f, quem); }).map(function (f) {
     var tp = txt_(f.tipo).toUpperCase();
-    var o = { id: txt_(f.id), nome: txt_(f.nome), grupo: txt_(f.grupo), tem_pedido: sim_(f.tem_pedido), taxa: num_(f.taxa_coleta), fechamento: txt_(f.fechamento), kg: tp === 'KG' || tp === 'UN' || tp === 'AC' || tp === 'PL', un: tp === 'UN', pl: tp === 'PL', mensal: tp === 'UN' && txt_(f.fechamento).toUpperCase() === 'MENSAL' };
+    var o = { id: txt_(f.id), nome: txt_(f.nome), grupo: txt_(f.grupo), tem_pedido: sim_(f.tem_pedido), taxa: num_(f.taxa_coleta), fechamento: txt_(f.fechamento), kg: tp === 'KG' || tp === 'UN' || tp === 'AC' || tp === 'PL' || tp === 'FR', un: tp === 'UN', pl: tp === 'PL' || tp === 'FR', fr: tp === 'FR', mensal: tp === 'UN' && txt_(f.fechamento).toUpperCase() === 'MENSAL' };
     if (tp === 'AC') { o.gd = true; o.ap = o.nome.split(' · ')[0]; o.sub = 'Produtor rural · ' + (SUB_AC[o.fechamento.toUpperCase()] || 'acerto acumulado') + ' · nota fiscal depois'; }
     if (!meu) { o.whatsapp = txt_(f.whatsapp).replace(/\D/g, ''); o.contador = txt_(f.contador).replace(/\D/g, ''); o.token = txt_(f.token); }
     return o;
@@ -233,7 +233,8 @@ function recebimentos_(forn) {
       else { x.itens = []; (t === 'PL' ? pl : un).push(x); }
     }
     if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), custo: num_(r.custo), custo_ant: num_(r.custo_ant) });
-    if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo) });
+    if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo),
+      pes: txt_(r.pesagens) ? txt_(r.pesagens).split(';').map(function (z) { var q = z.split('|'); return { kg: num_(q[0]), foto: q[1] || '' }; }) : [] });
   });
   return { receb: receb, un: un, pl: pl };
 }
@@ -428,17 +429,26 @@ function agir_(a, req, quem) {
   } else if (a === 'pl_lancar') {
     soMercado_(quem);
     var fp = fornVisivel_(req.fornecedor, quem);
-    if (txt_(fp.tipo).toUpperCase() !== 'PL') throw new Error('Este fornecedor não é por peça e quilo.');
+    var frp = txt_(fp.tipo).toUpperCase() === 'FR';
+    if (txt_(fp.tipo).toUpperCase() !== 'PL' && !frp) throw new Error('Este fornecedor não é por peça e quilo.');
     var dp = diaRetro_(req), agp = agora_(), idp = novoId_('R'), lp = [], prp = {};
     ler_('PRODUTOS').forEach(function (p) { if (sim_(p.ativo) && txt_(p.fornecedor) === txt_(fp.id)) prp[txt_(p.codigo)] = p; });
     (req.itens || []).forEach(function (i) {
       var p = prp[String(i.codigo)], pc = Math.floor(num_(i.pecas)), kg = Math.round(num_(i.kg) * 1000) / 1000, tq = Math.max(0, Math.floor(num_(i.troca)));
+      if (frp) { // frigorífico: só peso (várias pesagens, a carcaça com a foto da balança)
+        var ps = (i.pes || []).map(function (z) { return { kg: Math.round(num_(z.kg) * 1000) / 1000, foto: /^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9_-]+\.jpg$/.test(String(z.foto || '')) ? String(z.foto) : '' }; }).filter(function (z) { return z.kg > 0; });
+        if (!p || !ps.length) return;
+        if (ps.some(function (z) { return z.kg > 999; })) throw new Error('Peso inválido em ' + txt_(p.nome) + '.');
+        var kgf = Math.round(ps.reduce(function (a, z) { return a + z.kg; }, 0) * 1000) / 1000;
+        lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: kgf, pecas: '', troca: '', custo: num_(p.custo), custo_ant: num_(p.custo), pesagens: ps.map(function (z) { return String(z.kg) + (z.foto ? '|' + z.foto : ''); }).join(';') });
+        return;
+      }
       if (!p || !(pc > 0)) return;
       if (pc > 999 || !(kg > 0) || kg > 200 || kg / pc > 8) throw new Error('Peso ou quantidade inválida em ' + txt_(p.nome) + '.');
       lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: kg, pecas: pc, troca: tq || '', custo: num_(p.custo), custo_ant: num_(p.custo) });
       if (tq) baixaTroca_(txt_(fp.id), txt_(p.codigo), tq, agp);
     });
-    if (!lp.length) throw new Error('Informe pelo menos um queijo.');
+    if (!lp.length) throw new Error(frp ? 'Informe pelo menos um produto.' : 'Informe pelo menos um queijo.');
     incluir_('RECEBIMENTOS', lp);
   } else if (a === 'un_pago' || a === 'receb_excluir' || a === 'un_excluir') {
     soMercado_(quem);

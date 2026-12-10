@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Função "conecta" do Pauvan Conecta no Supabase (v13, 02/12/2026). Roda o Code.gs do Conecta (mesmas regras) sobre o banco.
+// Função "conecta" do Pauvan Conecta no Supabase (v14, 10/12/2026: fotos da balança). Roda o Code.gs do Conecta (mesmas regras) sobre o banco.
 // O PIN continua sendo conferido no App Pauvan; a planilha PAUVAN CONECTA vira espelho (o Apps Script copia do banco).
 import { criarEnv, embrulhar } from './shim.js';
 
@@ -92,8 +92,42 @@ async function teste(req) {
   return executar((m) => m.estadoDe(req.quem));
 }
 
+// fotos (balança da carcaça do frigorífico): ficam no Storage, pasta privada "conecta-fotos"; só quem é do mercado sobe e vê
+const FOTO_RE = /^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9_-]+\.jpg$/;
+async function doMercado(req) {
+  const pinR = await resolverPin(req);
+  if (!pinR || pinR.erro) throw new Error((pinR && pinR.erro) || 'Entre com o PIN.');
+  const s = await carregar(), ps = (s.abas.PESSOAS || []).slice(1);
+  const k = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  if (!ps.some((r) => r && k(r[0]) === k(pinR.nome) && String(r[3] || '').toUpperCase() === 'SIM')) throw new Error(pinR.nome + ' ainda não tem acesso ao Conecta.');
+  return pinR.nome;
+}
+async function fotoSubir(req) {
+  await doMercado(req);
+  const forn = String(req.fornecedor || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30) || 'geral';
+  const b64 = String(req.foto || '').replace(/^data:image\/jpeg;base64,/, '');
+  if (!b64 || b64.length > 2800000) throw new Error('Foto inválida ou grande demais.');
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (bin[0] !== 0xff || bin[1] !== 0xd8) throw new Error('A foto precisa ser JPG.');
+  const dia = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10), nome = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  const path = `${forn}/${dia}/${nome}.jpg`;
+  const r = await fetch(`${SB}/storage/v1/object/conecta-fotos/${path}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'image/jpeg' }, body: bin });
+  if (!r.ok) throw new Error('Não consegui guardar a foto (' + r.status + ').');
+  return { ok: true, foto: path };
+}
+async function fotoVer(req) {
+  await doMercado(req);
+  const path = String(req.foto || '');
+  if (!FOTO_RE.test(path)) throw new Error('Foto inválida.');
+  const r = await fetch(`${SB}/storage/v1/object/sign/conecta-fotos/${path}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 3600 }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.signedURL) throw new Error('Foto não encontrada.');
+  return { ok: true, url: `${SB}/storage/v1${j.signedURL}` };
+}
+
 async function tratar(req) {
   if (req.acao === 'supaTeste') return teste(req);
+  if (req.acao === 'foto_subir' || req.acao === 'foto_ver') { try { return await (req.acao === 'foto_subir' ? fotoSubir(req) : fotoVer(req)); } catch (e) { return { ok: false, erro: String((e && e.message) || e) }; } }
   if (/^supa/.test(String(req.acao || ''))) return { ok: false, erro: 'ação interna' };
   const pinR = await resolverPin(req);
   return executar((m) => m.rodar(req), pinR);
