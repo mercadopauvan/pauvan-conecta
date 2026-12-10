@@ -558,6 +558,7 @@ function telaPl(f) {
   else o += '<div class="s">Nenhuma entrega esperando nota.</div>';
   if (pend.length && ac) o += '<button class="btn zap" data-a="plZapFe">ENVIAR O FECHAMENTO NO WHATSAPP</button>';
   o += '</div>';
+  if (ac) { const nh = notaHtml(f.id); if (nh) o += '<div class="lab">NOTAS FISCAIS</div><div class="card" style="gap:8px">' + nh + '</div>'; }
   const tk = Object.keys(tr);
   if (tk.length) o += '<div class="card" style="border:2px solid #E7B26B;gap:6px"><div class="lab" style="color:var(--am)">TROCA PENDENTE · ELE TRAZ NA PRÓXIMA ENTREGA</div>' + tk.map(c => { const p = prodC(c); return '<div style="display:flex;align-items:center;gap:10px">' + des(p.desenho, 36) + '<span style="flex:1">' + esc(p.nome) + '</span><b>' + pcTxt(tr[c]) + '</b></div>'; }).join('') + '<button class="btn zap" data-a="plZapTr">AVISAR A TROCA NO WHATSAPP</button></div>';
   o += '<button class="btn" data-a="plNovo">REGISTRAR RECEBIMENTO</button><button class="btn b2" data-a="plPerca">LANÇAR PERCA PARA TROCA</button>';
