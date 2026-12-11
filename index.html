@@ -802,7 +802,7 @@ function telaMes(f) {
   if (!lista.length) o += '<div class="card"><div class="s">' + (ac ? 'Nenhuma entrega neste mês.' : 'Nada recebido hoje ainda.') + '</div></div>';
   lista.forEach(r => { o += '<div class="card" style="gap:6px"><div class="kv"><b style="text-align:left;font-size:17px">' + diaTxt(r.dia) + '</b><b>' + unTot(r) + ' un' + (ac ? ' · ' + brl(unVal(r)) : '') + '</b></div>' +
     r.itens.map(i => '<div class="kv"><span style="display:flex;align-items:center;gap:8px">' + des((S.est.produtos.find(p => p.codigo === i.codigo && p.fornecedor === f.id) || {}).desenho, 28) + esc(i.nome) + '</span><span>' + i.qtd + ' un' + (ac ? ' × ' + brl(i.custo) : '') + '</span></div>').join('') +
-    '<div class="s">Recebido por ' + esc(r.por) + ' às ' + esc(r.em.slice(11)) + '</div>' + ((r.em || '').slice(0, 10) === h ? '<button class="btn pg" data-a="xun" data-k="' + esc(r.id) + '">Excluir este recebimento</button>' : '') + '</div>'; });
+    '<div class="s">Recebido por ' + esc(r.por) + ' às ' + esc(r.em.slice(11)) + '</div>' + (f.id === 'hidroponia' ? '<button class="btn zap" style="min-height:44px;font-size:14px" data-a="unZapDia" data-k="' + esc(r.id) + '">ENVIAR NO WHATSAPP</button>' : '') + ((r.em || '').slice(0, 10) === h ? '<button class="btn pg" data-a="xun" data-k="' + esc(r.id) + '">Excluir este recebimento</button>' : '') + '</div>'; });
   return o + '</div>';
 }
 function telaUn(f) {
@@ -1137,6 +1137,10 @@ const AC = {
     const barra = '<style>@media print{.np{display:none!important}}.np{position:sticky;top:0;z-index:9;display:flex;gap:8px;padding:10px;background:#fff;border-bottom:2px solid #1F5C33;margin:-8px -8px 10px}.np a{flex:1;text-align:center;padding:14px 6px;border-radius:10px;font:700 15px Arial,sans-serif;text-decoration:none;color:#fff;background:#1F5C33}.np a.b2{background:#fff;color:#1F5C33;border:2px solid #1F5C33}.np a.z{background:#25D366}</style>' +
       '<div class="np"><a class="b2" href="' + esc(app) + '" onclick="try{if(window.opener){window.close();return false}}catch(e){}">‹ VOLTAR AO APP</a><a href="#" onclick="print();return false">IMPRIMIR</a><a class="z" href="' + esc(zap) + '" target="_blank">WHATSAPP</a></div>';
     const w = window.open('', '_blank'); if (w) { w.document.write(h.replace(/<body([^>]*)>/, '<body$1>' + barra).replace('</body>', '<script>setTimeout(function(){print()},400)<\/script></body>')); w.document.close(); } else { S.erro = 'O celular bloqueou a janela do relatório.'; render(); } },
+  unZapDia(k) { const f = fornAtual(), r = (S.est.un || []).find(x => x.id === k); if (!r) return;
+    const t = '*Mercado Pauvan · recebimento*\n' + dataLonga(r.dia) + '\n' + f.nome.split(' · ')[0] + '\n\n' + r.itens.map(i => '• ' + i.nome + ': ' + i.qtd + ' un').join('\n') +
+      '\n\nRecebido por ' + r.por + '.\nQualquer diferença, fale com o mercado.';
+    try { navigator.clipboard.writeText(t); } catch (e) {} window.open(gdZapUrl(t), '_blank'); },
   gdZapDia(d) { const f = fornAtual(), rs = (gdAb() || []).filter(r => r.dia === d), m = {};
     rs.forEach(r => { m[r.codigo] = (m[r.codigo] || 0) + Number(r.kg || 0); });
     const t = '*Mercado Pauvan · recebimento*\n' + dataLonga(d) + '\n' + f.nome.split(' · ')[0] + '\n\n' + Object.keys(m).map(c => '• ' + prodC(c).nome + ': ' + qTxt(c, Math.round(m[c] * 1000) / 1000)).join('\n') +
