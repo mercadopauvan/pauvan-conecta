@@ -453,11 +453,11 @@ const gdUlt = () => daForn(S.est.gdAc).sort((a, b) => a.em < b.em ? 1 : -1)[0];
 const r2 = v => Math.round(v * 100) / 100;
 const gdPreco = c => { const rs = daForn(S.est.gd).filter(r => r.codigo === c).sort((a, b) => a.em < b.em ? 1 : -1); return rs.length ? rs[0].custo : prodC(c).custo; };
 const somaQ2 = rs => { const kg = rs.filter(r => !prodC(r.codigo).un).reduce((a, r) => a + r.kg, 0), un = rs.filter(r => prodC(r.codigo).un).reduce((a, r) => a + r.kg, 0); return [un ? Math.round(un) + ' un' : '', kg ? kgTxt(kg) + ' kg' : ''].filter(x => x).join(' · ') || '0'; };
-function gdConta(desc) {
+function gdConta(desc, comFun) {
   const ab = gdAb(), pa = gdPa(), m = {};
   ab.forEach(r => { const x = m[r.codigo] || (m[r.codigo] = { codigo: r.codigo, nome: prodC(r.codigo).nome, un: !!prodC(r.codigo).un, kg: 0, v: 0, c: r.custo, dias: {} }); x.kg += r.kg; x.v += r.kg * r.custo; x.c = r.custo; x.dias[r.dia] = (x.dias[r.dia] || 0) + r.kg; });
   const linhas = prods().filter(p => m[p.codigo]).map(p => m[p.codigo]), total = r2(linhas.reduce((a, x) => a + x.v, 0));
-  const fun = r2(total * 0.015), per = r2(pa.reduce((a, x) => a + x.kg * x.custo, 0)), dsc = desc ? 15 : 0;
+  const fun = comFun === false ? 0 : r2(total * 0.015), per = r2(pa.reduce((a, x) => a + x.kg * x.custo, 0)), dsc = desc ? 15 : 0;
   const dias = ab.map(r => r.dia).filter((x, i, a) => a.indexOf(x) === i).sort();
   return { forn: apel(), linhas, total, fun, per, desc: dsc, final: r2(total - fun - per - dsc), dias, percas: pa.map(x => ({ dia: x.dia, nome: prodC(x.codigo).nome, un: !!prodC(x.codigo).un, kg: x.kg, custo: x.custo, motivo: x.motivo, por: x.por })) };
 }
@@ -511,12 +511,13 @@ function telaGdCont() {
   return o + '</div>';
 }
 function telaGdAc() {
-  const f = fornAtual(), u = gdUlt(), sug = !(u && u.desc > 0), c = gdConta(S.gdDesc);
+  const f = fornAtual(), u = gdUlt(), sug = !(u && u.desc > 0), c = gdConta(S.gdDesc, S.gdFun);
   let o = hdr('Acerto do ' + f.ap, c.dias.length ? 'Entregas de ' + dm(c.dias[0]) + ' a ' + dm(c.dias[c.dias.length - 1]) : '', ['voltar', 'Voltar']) + '<div class="w">';
   if (S.erro) o += '<div class="err">' + esc(S.erro) + '</div>';
   o += '<div class="card" style="gap:6px"><div class="lab">ENTREGAS</div>' + c.linhas.map(x => '<div class="kv"><span style="display:flex;align-items:center;gap:8px">' + des(prodC(x.codigo).desenho, 28) + '<span>' + esc(x.nome) + '<br><small class="s">' + qTxt(x.codigo, x.kg) + ' × ' + brl(x.c) + '</small></span></span><b>' + brl(x.v) + '</b></div>').join('') +
     '<div class="kv" style="border-top:1px solid var(--ln);padding-top:8px;font-size:17px"><b style="text-align:left">Total</b><b>' + brl(c.total) + '</b></div></div>';
-  o += '<div class="card" style="gap:8px"><div class="lab">DESCONTOS</div><div class="kv"><span>Funrural 1,5%</span><b style="color:#b3261e">− ' + brl(c.fun) + '</b></div>' +
+  o += '<div class="card" style="gap:8px"><div class="lab">DESCONTOS</div><div class="kv"><span>Funrural 1,5%</span><b style="color:#b3261e">' + (S.gdFun ? '− ' + brl(c.fun) : 'não cobrado') + '</b></div>' +
+    '<div class="seg" style="margin:0">' + [[1, 'COBRAR FUNRURAL'], [0, 'NÃO COBRAR']].map(v => '<button class="' + (+!!S.gdFun === v[0] ? 'on' : '') + '" data-a="gdFun" data-k="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>' +
     '<div class="kv"><span>Percas' + (c.percas.length ? '<br><small class="s">' + c.percas.map(x => esc(x.nome.toLowerCase()) + ' ' + (x.un ? Math.round(x.kg) + ' un' : kgTxt(x.kg) + ' kg')).join(' · ') + '</small>' : '') + '</span><b style="color:#b3261e">− ' + brl(c.per) + '</b></div>' +
     '<div class="kv"><span>Emissão da nota fiscal</span><b style="color:#b3261e">' + (S.gdDesc ? '− ' + brl(15) : 'não cobrado') + '</b></div>' +
     '<div class="seg" style="margin:0">' + [[1, 'COBRAR R$ 15,00'], [0, 'NÃO COBRAR']].map(v => '<button class="' + (+!!S.gdDesc === v[0] ? 'on' : '') + '" data-a="gdDesc" data-k="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>' +
@@ -529,7 +530,7 @@ function telaGdHist() {
   const l = daForn(S.est.gdAc).sort((a, b) => a.em < b.em ? 1 : -1);
   let o = hdr('Acertos do ' + apel(), 'Do mais novo para o mais antigo', ['voltar', 'Voltar']) + '<div class="w">';
   if (!l.length) o += '<div class="card"><div class="s">Nenhum acerto ainda.</div></div>';
-  l.forEach(a => { o += '<div class="card" style="gap:6px"><div class="kv"><b style="text-align:left;font-size:17px">Acerto de ' + dm(a.em) + '</b><b style="font-size:20px;color:var(--g)">' + brl(a.final) + '</b></div><div class="s">Entregas de ' + dm(a.dias[0]) + ' a ' + dm(a.dias[a.dias.length - 1]) + ' · total ' + brl(a.total) + ' · Funrural ' + brl(a.fun) + ' · percas ' + brl(a.per) + ' · nota ' + (a.desc ? brl(a.desc) : 'não cobrada') + '</div><div class="s">Pago por ' + esc(a.por) + ' às ' + esc(a.em.slice(11)) + '</div>' + (a.linhas.length ? '<button class="btn b2" style="min-height:44px" data-a="gdRel" data-k="' + esc(a.id) + '">IMPRIMIR DE NOVO</button>' : '') + '</div>'; });
+  l.forEach(a => { o += '<div class="card" style="gap:6px"><div class="kv"><b style="text-align:left;font-size:17px">Acerto de ' + dm(a.em) + '</b><b style="font-size:20px;color:var(--g)">' + brl(a.final) + '</b></div><div class="s">Entregas de ' + dm(a.dias[0]) + ' a ' + dm(a.dias[a.dias.length - 1]) + ' · total ' + brl(a.total) + ' · Funrural ' + (a.fun ? brl(a.fun) : 'não cobrado') + ' · percas ' + brl(a.per) + ' · nota ' + (a.desc ? brl(a.desc) : 'não cobrada') + '</div><div class="s">Pago por ' + esc(a.por) + ' às ' + esc(a.em.slice(11)) + '</div>' + (a.linhas.length ? '<button class="btn b2" style="min-height:44px" data-a="gdRel" data-k="' + esc(a.id) + '">IMPRIMIR DE NOVO</button>' : '') + '</div>'; });
   return o + '</div>';
 }
 function gdRelHtml(a) {
@@ -1122,12 +1123,13 @@ const AC = {
   gdP(k) { if (prodC(k).un) { S.gdP = k; S.cq = 0; S.precoBase = S.preco = gdPreco(k); S.precoEd = false; S.motivo = 'Murchou'; S.erro = ''; S.tela = 'gdCont'; render(); window.scrollTo(0, 0); return; } S.gdP = k; S.rol = [0, 0, 0, 0, 0]; S.pes = []; S.precoBase = S.preco = gdPreco(k); S.precoEd = false; S.motivo = 'Murchou'; S.erro = ''; S.tela = 'pesar'; render(); window.scrollTo(0, 0); },
   async gdX(k) { await chamar('gd_excluir', { id: k }); render(); },
   async gdXp(k) { await chamar('gd_excluir', { id: k }); render(); },
-  gdAcerto() { const u = gdUlt(); S.gdDesc = !(u && u.desc > 0); S.erro = ''; S.tela = 'gdAc'; render(); window.scrollTo(0, 0); },
+  gdAcerto() { const u = gdUlt(); S.gdDesc = !(u && u.desc > 0); S.gdFun = !(u && !(u.fun > 0) && u.total > 0); S.erro = ''; S.tela = 'gdAc'; render(); window.scrollTo(0, 0); },
   gdDesc(k) { S.gdDesc = k === '1'; render(); },
+  gdFun(k) { S.gdFun = k === '1'; render(); },
   gdHist() { S.tela = 'gdHist'; render(); window.scrollTo(0, 0); },
-  gdRel(k) { const c = k ? (S.est.gdAc || []).find(a => a.id === k) : Object.assign({ em: S.est.hoje + ' ' + new Date(Date.now() - 4 * 3600000).toISOString().slice(11, 16), por: S.est.quem.nome }, gdConta(S.gdDesc)); const h = gdRelHtml(c); window.__ultimoRel = h;
+  gdRel(k) { const c = k ? (S.est.gdAc || []).find(a => a.id === k) : Object.assign({ em: S.est.hoje + ' ' + new Date(Date.now() - 4 * 3600000).toISOString().slice(11, 16), por: S.est.quem.nome }, gdConta(S.gdDesc, S.gdFun)); const h = gdRelHtml(c); window.__ultimoRel = h;
     const w = window.open('', '_blank'); if (w) { w.document.write(h.replace('</body>', '<script>setTimeout(function(){print()},400)<\/script></body>')); w.document.close(); } else { S.erro = 'O celular bloqueou a janela do relatório.'; render(); } },
-  gdZap() { const c = gdConta(S.gdDesc), t = '*Mercado Pauvan · acerto das verduras (' + apel() + ')*\n' + dataLonga(S.est.hoje) + ' · entregas de ' + dm(c.dias[0]) + ' a ' + dm(c.dias[c.dias.length - 1]) + '\n\n' + c.linhas.map(x => x.nome + ': ' + qTxt(x.codigo, x.kg) + ' × ' + brl(x.c) + ' = ' + brl(x.v)).join('\n') + '\n\nTotal: ' + brl(c.total) + '\nFunrural 1,5%: − ' + brl(c.fun) + '\nPercas: − ' + brl(c.per) + '\nEmissão da nota: ' + (c.desc ? '− ' + brl(c.desc) : 'não cobrada') + '\n\n*Valor final: ' + brl(c.final) + '*';
+  gdZap() { const c = gdConta(S.gdDesc, S.gdFun), t = '*Mercado Pauvan · acerto das verduras (' + apel() + ')*\n' + dataLonga(S.est.hoje) + ' · entregas de ' + dm(c.dias[0]) + ' a ' + dm(c.dias[c.dias.length - 1]) + '\n\n' + c.linhas.map(x => x.nome + ': ' + qTxt(x.codigo, x.kg) + ' × ' + brl(x.c) + ' = ' + brl(x.v)).join('\n') + '\n\nTotal: ' + brl(c.total) + '\nFunrural 1,5%: ' + (c.fun ? '− ' + brl(c.fun) : 'não cobrado') + '\nPercas: − ' + brl(c.per) + '\nEmissão da nota: ' + (c.desc ? '− ' + brl(c.desc) : 'não cobrada') + '\n\n*Valor final: ' + brl(c.final) + '*';
     window.__ultimoZap = t; try { navigator.clipboard.writeText(t); } catch (e) {} window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); },
   plNovo() { S.pl = {}; S.gdDia = S.est.hoje; S.erro = ''; S.tela = 'plEsc'; render(); window.scrollTo(0, 0); },
   async frVer(k) { const r = await fotoApi('foto_ver', { foto: k }); if (r.ok) window.open(r.url, '_blank'); else { S.erro = r.erro || 'Não abriu a foto.'; render(); } },
@@ -1165,7 +1167,7 @@ const AC = {
   async gdContOk() { const per = S.gdModo === 'per';
     if (await chamar(per ? 'gd_perca' : 'gd_lancar', { fornecedor: S.forn, codigo: S.gdP, pesagens: [S.cq], kg: S.cq, custo: S.preco, custo_ant: S.precoBase, motivo: S.motivo, dia: S.gdDia || S.est.hoje })) { S.gdP = null;
       if (navProf() >= 2) { NAV_OVER = { tela: 'forn' }; history.go(-2); } else { S.tela = 'forn'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); } } },
-  async gdPago() { if (await chamar('gd_acerto', { fornecedor: S.forn, desc: !!S.gdDesc })) { S.tela = 'gdHist'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); } },
+  async gdPago() { if (await chamar('gd_acerto', { fornecedor: S.forn, desc: !!S.gdDesc, fun: !!S.gdFun })) { S.tela = 'gdHist'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); } },
   async lancarKg() { if (S.gdP && fornAtual().gd) { const v = rolVal(), ps = S.pes.concat(v ? [v] : []), per = S.gdModo === 'per';
       if (await chamar(per ? 'gd_perca' : 'gd_lancar', { fornecedor: S.forn, codigo: S.gdP, pesagens: ps, kg: ps.reduce((a, b) => a + b, 0), custo: S.preco, custo_ant: S.precoBase, motivo: S.motivo, dia: S.gdDia || S.est.hoje })) { S.gdP = null;
         if (navProf() >= 2) { NAV_OVER = { tela: 'forn' }; history.go(-2); } else { S.tela = 'forn'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); } }

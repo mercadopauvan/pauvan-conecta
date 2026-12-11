@@ -277,7 +277,7 @@ function diaRetro_(req) {
   return rdg;
 }
 function r2_(v) { return Math.round(v * 100) / 100; }
-function contaAc_(f, desc) {
+function contaAc_(f, desc, comFun) {
   var fid = txt_(f.id), prods = {}, ordem = [];
   ler_('PRODUTOS').filter(function (p) { return txt_(p.fornecedor) === fid; }).sort(function (a, b) { return num_(a.ordem) - num_(b.ordem); })
     .forEach(function (p) { prods[txt_(p.codigo)] = p; ordem.push(txt_(p.codigo)); });
@@ -291,7 +291,7 @@ function contaAc_(f, desc) {
   });
   var linhas = ordem.filter(function (c) { return m[c]; }).map(function (c) { return m[c]; });
   Object.keys(m).forEach(function (c) { if (ordem.indexOf(c) < 0) linhas.push(m[c]); });
-  var total = r2_(linhas.reduce(function (a, x) { return a + x.v; }, 0)), fun = r2_(total * 0.015);
+  var total = r2_(linhas.reduce(function (a, x) { return a + x.v; }, 0)), fun = comFun === false ? 0 : r2_(total * 0.015);
   var per = r2_(pa.reduce(function (a, x) { return a + num_(x.qtd) * num_(x.custo); }, 0)), dsc = desc ? 15 : 0;
   var dias = abertos.map(function (r) { return txt_(r.dia).slice(0, 10); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
   var percas = pa.map(function (x) { var p = prods[txt_(x.codigo)] || {}; return { dia: txt_(x.data).slice(0, 10), nome: txt_(x.nome), un: txt_(p.unidade).toUpperCase() === 'UN', kg: num_(x.qtd), custo: num_(x.custo), motivo: txt_(x.motivo), por: txt_(x.lancado_por) }; });
@@ -506,7 +506,7 @@ function agir_(a, req, quem) {
     if (GESTAO_.map(chave_).indexOf(chave_(quem.nome)) < 0) throw new Error('Só a gestão faz o acerto.');
     var fa = fornVisivel_(req.fornecedor, quem);
     if (txt_(fa.tipo).toUpperCase() !== 'AC') throw new Error('Este fornecedor não é de acerto acumulado.');
-    var ca = contaAc_(fa, !!req.desc);
+    var ca = contaAc_(fa, !!req.desc, req.fun !== false);
     if (!ca.abertos.length) throw new Error('Nenhuma entrega em aberto.');
     var ida = novoId_('A'), aga = agora_();
     incluir_('ACERTOS', [{ id: ida, fornecedor: txt_(fa.id), em: aga, por: quem.nome, de: ca.conta.dias[0], ate: ca.conta.dias[ca.conta.dias.length - 1], total: ca.conta.total, funrural: ca.conta.fun, percas: ca.conta.per, desc_nf: ca.conta.desc, final: ca.conta.final, dados: JSON.stringify(ca.conta) }]);
