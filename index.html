@@ -476,7 +476,8 @@ function telaGd(f) {
   dias.forEach(d => { const rs = lista.filter(r => r.dia === d);
     o += '<div class="card" style="gap:6px"><div class="kv"><b style="text-align:left;font-size:17px">' + diaTxt(d) + '</b><b>' + somaQ2(rs) + '</b></div>' +
       rs.map(r => '<div class="kv"><span style="display:flex;align-items:center;gap:8px">' + des(prodC(r.codigo).desenho, 28) + esc(prodC(r.codigo).nome) + '</span><span>' + qTxt(r.codigo, r.kg) + (ac ? ' · ' + brl(r.kg * r.custo) : '') + (lhj(r) ? ' <button class="lnk" data-a="gdX" data-k="' + esc(r.id) + '" aria-label="Excluir">✕</button>' : '') + '</span></div>' + (ac && r.custo_ant && r.custo !== r.custo_ant ? '<div class="faixa">PREÇO ALTERADO: ' + brl(r.custo_ant) + ' → ' + brl(r.custo) + ' · por ' + esc(r.por) + '</div>' : '')).join('') +
-      '<div class="s">' + (rs.some(r => lhj(r) && r.dia !== S.est.hoje) ? 'Lançado hoje (retroativo) · ' : '') + 'Recebido por ' + rs.map(r => r.por).filter((x, i, a) => a.indexOf(x) === i).join(', ') + '</div></div>'; });
+      '<div class="s">' + (rs.some(r => lhj(r) && r.dia !== S.est.hoje) ? 'Lançado hoje (retroativo) · ' : '') + 'Recebido por ' + rs.map(r => r.por).filter((x, i, a) => a.indexOf(x) === i).join(', ') + '</div>' +
+      '<button class="btn zap" style="min-height:44px;font-size:14px" data-a="gdZapDia" data-k="' + d + '">ENVIAR NO WHATSAPP</button></div>'; });
   if (pa.length) { o += '<div class="lab" style="color:#b3261e">PERCAS EM ABERTO</div>';
     pa.forEach(x => { o += '<div class="card" style="gap:4px;border-left:4px solid #b3261e"><div class="kv"><b style="text-align:left">' + des(prodC(x.codigo).desenho, 24) + ' ' + esc(prodC(x.codigo).nome) + '</b><b>' + qTxt(x.codigo, x.kg) + (ac ? ' · ' + brl(x.kg * x.custo) : '') + '</b></div><div class="s">' + dm(x.dia) + ' · ' + esc(x.motivo) + ' · por ' + esc(x.por) + (lhj(x) ? ' · <button class="lnk" data-a="gdXp" data-k="' + esc(x.id) + '">excluir</button>' : '') + '</div></div>'; }); }
   return o + '</div>';
@@ -782,7 +783,7 @@ const unTot = r => r.itens.reduce((a, i) => a + i.qtd, 0), unVal = r => r.itens.
 const precoUn = (f, c) => { const rs = (S.est.un || []).filter(r => r.fornecedor === f.id).sort((a, b) => a.em < b.em ? 1 : -1); for (const r of rs) { const i = r.itens.find(x => x.codigo === c); if (i) return i.custo; } return (S.est.produtos.find(p => p.codigo === c) || {}).custo || 0; };
 function telaMes(f) {
   const ac = veAcerto(), h = S.est.hoje, mes = S.mesD || h.slice(0, 7), todos = (S.est.un || []).filter(r => r.fornecedor === f.id);
-  const rs = todos.filter(r => r.dia.slice(0, 7) === mes).sort((a, b) => a.em < b.em ? 1 : -1), hj = rs.filter(r => r.dia === h);
+  const rs = todos.filter(r => r.dia.slice(0, 7) === mes).sort((a, b) => a.em < b.em ? 1 : -1), hj = todos.filter(r => r.dia === h || (r.em || '').slice(0, 10) === h).sort((a, b) => a.em < b.em ? 1 : -1);
   const tq = rs.reduce((a, r) => a + unTot(r), 0), tv = rs.reduce((a, r) => a + unVal(r), 0), nome = MES[+mes.slice(5, 7) - 1] + ' de ' + mes.slice(0, 4);
   let o = hdr(f.nome, 'Entrega no mercado · nota fiscal no fim do mês', ['forns', 'Fornecedores']) + '<div class="w">';
   if (DEMO) o += '<div class="seg">' + [['Ney', 'Como quem recebe (Ney)'], ['Ana Paula', 'Como Ana Paula']].map(v => '<button class="' + (S.est.quem.nome === v[0] ? 'on' : '') + '" data-a="comoKg" data-k="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>';
@@ -801,7 +802,7 @@ function telaMes(f) {
   if (!lista.length) o += '<div class="card"><div class="s">' + (ac ? 'Nenhuma entrega neste mês.' : 'Nada recebido hoje ainda.') + '</div></div>';
   lista.forEach(r => { o += '<div class="card" style="gap:6px"><div class="kv"><b style="text-align:left;font-size:17px">' + diaTxt(r.dia) + '</b><b>' + unTot(r) + ' un' + (ac ? ' · ' + brl(unVal(r)) : '') + '</b></div>' +
     r.itens.map(i => '<div class="kv"><span style="display:flex;align-items:center;gap:8px">' + des((S.est.produtos.find(p => p.codigo === i.codigo && p.fornecedor === f.id) || {}).desenho, 28) + esc(i.nome) + '</span><span>' + i.qtd + ' un' + (ac ? ' × ' + brl(i.custo) : '') + '</span></div>').join('') +
-    '<div class="s">Recebido por ' + esc(r.por) + ' às ' + esc(r.em.slice(11)) + '</div>' + (r.dia === h ? '<button class="btn pg" data-a="xun" data-k="' + esc(r.id) + '">Excluir este recebimento</button>' : '') + '</div>'; });
+    '<div class="s">Recebido por ' + esc(r.por) + ' às ' + esc(r.em.slice(11)) + '</div>' + ((r.em || '').slice(0, 10) === h ? '<button class="btn pg" data-a="xun" data-k="' + esc(r.id) + '">Excluir este recebimento</button>' : '') + '</div>'; });
   return o + '</div>';
 }
 function telaUn(f) {
@@ -1136,6 +1137,11 @@ const AC = {
     const barra = '<style>@media print{.np{display:none!important}}.np{position:sticky;top:0;z-index:9;display:flex;gap:8px;padding:10px;background:#fff;border-bottom:2px solid #1F5C33;margin:-8px -8px 10px}.np a{flex:1;text-align:center;padding:14px 6px;border-radius:10px;font:700 15px Arial,sans-serif;text-decoration:none;color:#fff;background:#1F5C33}.np a.b2{background:#fff;color:#1F5C33;border:2px solid #1F5C33}.np a.z{background:#25D366}</style>' +
       '<div class="np"><a class="b2" href="' + esc(app) + '" onclick="try{if(window.opener){window.close();return false}}catch(e){}">‹ VOLTAR AO APP</a><a href="#" onclick="print();return false">IMPRIMIR</a><a class="z" href="' + esc(zap) + '" target="_blank">WHATSAPP</a></div>';
     const w = window.open('', '_blank'); if (w) { w.document.write(h.replace(/<body([^>]*)>/, '<body$1>' + barra).replace('</body>', '<script>setTimeout(function(){print()},400)<\/script></body>')); w.document.close(); } else { S.erro = 'O celular bloqueou a janela do relatório.'; render(); } },
+  gdZapDia(d) { const f = fornAtual(), rs = (gdAb() || []).filter(r => r.dia === d), m = {};
+    rs.forEach(r => { m[r.codigo] = (m[r.codigo] || 0) + Number(r.kg || 0); });
+    const t = '*Mercado Pauvan · recebimento*\n' + dataLonga(d) + '\n' + f.nome.split(' · ')[0] + '\n\n' + Object.keys(m).map(c => '• ' + prodC(c).nome + ': ' + qTxt(c, Math.round(m[c] * 1000) / 1000)).join('\n') +
+      '\n\nRecebido por ' + rs.map(r => r.por).filter((x, i, a) => a.indexOf(x) === i).join(', ') + '.\nQualquer diferença, fale com o mercado.';
+    try { navigator.clipboard.writeText(t); } catch (e) {} window.open(gdZapUrl(t), '_blank'); },
   gdZap(k) { const a = k ? (S.est.gdAc || []).find(x => x.id === k) : null, t = gdZapTxt(a || gdConta(S.gdDesc, S.gdFun), a ? a.em.slice(0, 10) : S.est.hoje);
     try { navigator.clipboard.writeText(t); } catch (e) {} window.open(gdZapUrl(t), '_blank'); },
   plNovo() { S.pl = {}; S.gdDia = S.est.hoje; S.erro = ''; S.tela = 'plEsc'; render(); window.scrollTo(0, 0); },
