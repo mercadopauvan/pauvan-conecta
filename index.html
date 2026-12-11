@@ -482,7 +482,7 @@ function telaGd(f) {
   return o + '</div>';
 }
 const gdMin = () => { const [y, m] = S.est.hoje.split('-').map(Number); return m === 1 ? (y - 1) + '-12-01' : y + '-' + String(m - 1).padStart(2, '0') + '-01'; };
-const rural = f => f.grupo === 'PRODUTORES RURAIS';
+const rural = f => f.grupo === 'PRODUTORES RURAIS' || f.id === 'hidroponia';
 const dataCard = per => { const h = S.est.hoje, d = S.gdDia || h, ret = d !== h;
   return '<div class="card' + (ret ? ' alt' : '') + '" style="gap:8px"><div class="lab">' + (per ? 'DATA DA PERCA' : 'DATA DA ENTREGA') + '</div>' +
     '<input type="date" id="gdDiaIn" value="' + d + '" min="' + gdMin() + '" max="' + h + '" style="font-size:18px;padding:12px;border:1px solid #ccc;border-radius:10px;width:100%;box-sizing:border-box">' +

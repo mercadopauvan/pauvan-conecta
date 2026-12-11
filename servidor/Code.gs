@@ -406,7 +406,7 @@ function agir_(a, req, quem) {
   } else if (a === 'receb_lancar' || a === 'un_lancar') {
     soMercado_(quem);
     var fr = fornVisivel_(req.fornecedor, quem), tr = txt_(fr.tipo).toUpperCase(), agr = agora_(), idr = novoId_('R'), lr = [];
-    var dr = txt_(fr.grupo).toUpperCase() === 'PRODUTORES RURAIS' ? diaRetro_(req) : hoje_();
+    var dr = (txt_(fr.grupo).toUpperCase() === 'PRODUTORES RURAIS' || txt_(fr.id) === 'hidroponia') ? diaRetro_(req) : hoje_();
     var prs = ler_('PRODUTOS').filter(function (p) { return sim_(p.ativo) && txt_(p.fornecedor) === txt_(fr.id); });
     var preco_ = function (v) { var n = Math.round(num_(v) * 100) / 100; if (!(n > 0) || n > 100) throw new Error('Preço inválido.'); return n; };
     if (a === 'receb_lancar') {
