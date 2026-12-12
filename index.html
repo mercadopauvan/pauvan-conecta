@@ -604,7 +604,7 @@ function telaPl(f) {
   if (!pend.length) o += '<div class="card"><div class="s">Nada recebido ainda.</div></div>';
   pend.forEach(r => {
     o += '<div class="card" style="gap:6px"><div class="kv"><b style="text-align:left;font-size:17px">' + diaTxt(r.dia) + '</b>' + (ac ? '<b>' + brl(r.itens.reduce((a, i) => a + i.kg * i.custo, 0)) + '</b>' : '') + '</div>' +
-      r.itens.map(i => '<div><b>' + esc(i.nome) + '</b><div class="s">' + (fr ? ((i.pes || []).length > 1 ? i.pes.length + ' pesagens: ' + i.pes.map(z => kgTxt(z.kg)).join(' + ') + ' = ' : '') + kgTxt(i.kg) + ' kg' : pcTxt(i.pecas) + ' · ' + kgTxt(i.kg) + ' kg') + (ac ? ' × ' + brl(i.custo) + ' = ' + brl(i.kg * i.custo) : '') + '</div>' + ((i.val || []).length ? '<div class="s">Validade ' + i.val.map(l => dm(l.v) + (i.val.length > 1 ? ' (' + pcTxt(l.pc) + ')' : '')).join(' · ') + '</div>' : '') + ((i.pes || []).filter(z => z.foto).length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + i.pes.filter(z => z.foto).map((z, n) => '<button class="lnk" data-a="frVer" data-k="' + esc(z.foto) + '">📷 foto ' + (n + 1) + ' (' + kgTxt(z.kg) + ' kg)</button>').join('') + '</div>' : '') + '</div>' + (i.troca ? '<div class="s" style="color:var(--g);font-weight:600">+ troca recebida: ' + pcTxt(i.troca) + '</div>' : '')).join('') +
+      r.itens.map(i => '<div><b>' + esc(i.nome) + '</b><div class="s">' + (fr ? ((i.tara || []).length ? i.pes.length + ' bandas: ' + kgTxt(i.pes.reduce((a, z) => a + z.kg, 0)) + ' kg − tara ' + i.tara.map(t => 'carregador ' + t.h + ' ' + kgTxt(t.kg) + ' × ' + t.n).join(', ') + ' = ' : (i.pes || []).length > 1 ? i.pes.length + ' pesagens: ' + i.pes.map(z => kgTxt(z.kg)).join(' + ') + ' = ' : '') + kgTxt(i.kg) + ' kg' : pcTxt(i.pecas) + ' · ' + kgTxt(i.kg) + ' kg') + (ac ? ' × ' + brl(i.custo) + ' = ' + brl(i.kg * i.custo) : '') + '</div>' + ((i.val || []).length ? '<div class="s">Validade ' + i.val.map(l => dm(l.v) + (i.val.length > 1 ? ' (' + pcTxt(l.pc) + ')' : '')).join(' · ') + '</div>' : '') + ((i.tara || []).filter(t => t.foto).length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + i.tara.filter(t => t.foto).map(t => '<button class="lnk" data-a="frVer" data-k="' + esc(t.foto) + '">📷 tara carregador ' + t.h + '</button>').join('') + '</div>' : '') + ((i.pes || []).filter(z => z.foto).length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + i.pes.filter(z => z.foto).map((z, n) => '<button class="lnk" data-a="frVer" data-k="' + esc(z.foto) + '">📷 foto ' + (n + 1) + ' (' + kgTxt(z.kg) + ' kg)</button>').join('') + '</div>' : '') + '</div>' + (i.troca ? '<div class="s" style="color:var(--g);font-weight:600">+ troca recebida: ' + pcTxt(i.troca) + '</div>' : '')).join('') +
       '<div class="s">Recebido por ' + esc(r.por) + ' · ' + dm(r.em) + ' às ' + esc(r.em.slice(11)) + '</div>' +
       '<button class="btn zap" style="min-height:44px;font-size:14px" data-a="plZapRec" data-k="' + esc(r.id) + '">ENVIAR NO WHATSAPP</button>' +
       ((r.em || '').slice(0, 10) === hj && !r.itens.some(i => i.troca) ? '<button class="btn pg" data-a="xreceb" data-k="' + esc(r.id) + '">Excluir este recebimento</button>' : '') + '</div>';
@@ -628,12 +628,13 @@ function telaPlEsc() {
   return o + '</div>';
 }
 function telaFrProd(f) {
+  if (prodC(S.plC).desenho === 'fr_carcaca' && S.frModo === 'tara') return telaFrTara(f);
   const p = prodC(S.plC), car = p.desenho === 'fr_carcaca', v = rolVal(), tot = S.frPes.reduce((a, z) => a + z.kg, 0);
   let o = hdr('Receber ' + p.nome.toLowerCase(), f.nome + ' · ' + diaTxt(S.gdDia || S.est.hoje).toLowerCase(), ['voltar', 'Voltar']) + '<div class="w">';
   if (S.erro) o += '<div class="err">' + esc(S.erro) + '</div>';
   o += '<div class="card" style="flex-direction:row;align-items:center;gap:12px">' + des(p.desenho, 56) + '<div style="flex:1"><b style="font-size:16px">' + esc(p.nome) + '</b>' + (veAcerto() ? '<div class="s">' + brl(p.custo) + ' kg</div>' : '') + '</div></div>';
   if (car) {
-    o += '<div class="card" style="gap:8px"><div class="lab">' + (S.frPes.length + 1) + 'ª PESAGEM · FOTO DA BALANÇA (OPCIONAL)</div>';
+    o += '<div class="card" style="gap:8px"><div class="lab">' + (S.frPes.length + 1) + 'ª BANDA · FOTO DA BALANÇA (OPCIONAL)</div>';
     if (S.frEnv) o += '<div class="s" style="font-weight:700">Enviando a foto e lendo o peso…</div>';
     else if (S.frFoto) o += (S.frLido ? '<div class="faixa" style="margin:0;border-radius:8px;background:#E4F0E6;color:var(--g)">PESO LIDO DA FOTO: ' + kgTxt(S.frLido) + ' KG · CONFIRA NA ROLETA</div>' : '') + '<img src="' + S.frFotoLocal + '" alt="Foto da balança" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#111"><label class="lnk" style="text-align:center">trocar a foto<input type="file" accept="image/*" capture="environment" class="frCam" hidden></label>';
     else o += '<label class="btn" style="display:flex;align-items:center;justify-content:center;gap:8px">📷 TIRAR FOTO DA BALANÇA (LÊ O PESO)<input type="file" accept="image/*" capture="environment" class="frCam" hidden></label><div class="s">Tire a foto do visor: o Conecta lê o peso e já marca na roleta. A foto não é obrigatória.</div>';
@@ -644,7 +645,44 @@ function telaFrProd(f) {
     '<div class="pdRl r6">' + col(0) + col(1) + col(2) + '<span class="pdV">,</span>' + col(3) + col(4) + col(5) + '</div><div class="pdLb"><span>100 kg</span><span>10 kg</span><span>1 kg</span><i></i><span>100 g</span><span>10 g</span><span>1 g</span></div>' +
     '<div id="rlTxt" class="pdTx' + (v ? '' : ' z') + '">' + (v ? kgTxt(v) + ' kg chegando' : 'gire os números para marcar o peso') + '</div></div>';
   if (S.frPes.length) o += '<div class="card" style="gap:6px"><div class="lab">PESAGENS JÁ MARCADAS</div>' + S.frPes.map((z, n) => '<div class="kv"><span>' + (n + 1) + 'ª' + (z.foto ? ' · 📷' : '') + '</span><span><b>' + kgTxt(z.kg) + ' kg</b> · <button class="lnk" data-a="frTira" data-k="' + n + '">tirar</button></span></div>').join('') + '<div class="kv" style="border-top:1px solid var(--ln);padding-top:6px"><b style="text-align:left">Total até agora</b><b>' + kgTxt(tot) + ' kg</b></div></div>';
-  o += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn b2" data-a="frMais">+ OUTRA PESAGEM</button><button class="btn" data-a="frOk">CONFIRMAR</button></div>';
+  o += car ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn b2" data-a="frMais">+ OUTRA BANDA</button><button class="btn" data-a="frTaraIr">FAZER A TARA ›</button></div>'
+    : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn b2" data-a="frMais">+ OUTRA PESAGEM</button><button class="btn" data-a="frOk">CONFIRMAR</button></div>';
+  return o + '</div>';
+}
+/* Tara da carcaça: cada carregador (até 4) sobe sozinho na balança; desconta o peso dele × quantas bandas carregou */
+const frTr = () => S.frTara || (S.frTara = [null, null, null, null]);
+const frConta = () => { const br = S.frPes.reduce((a, z) => a + z.kg, 0), t = frTr().filter(Boolean), ta = t.reduce((a, x) => a + x.kg * x.n, 0), np = t.reduce((a, x) => a + x.n, 0);
+  return { br: Math.round(br * 1000) / 1000, ta: Math.round(ta * 1000) / 1000, liq: Math.round((br - ta) * 1000) / 1000, np, nb: S.frPes.length }; };
+const homem = (cor, w) => '<svg viewBox="0 0 40 40" width="' + w + '" height="' + w + '"><circle cx="20" cy="12" r="7" fill="' + cor + '"/><path d="M7 37c0-8 6-14 13-14s13 6 13 14z" fill="' + cor + '"/></svg>';
+function telaFrTara(f) {
+  const p = prodC(S.plC), c = frConta(), v = rolVal(), h = S.frHom, t = frTr(), x = h == null ? null : t[h];
+  let o = hdr('Tara dos carregadores', f.nome + ' · ' + p.nome.toLowerCase(), ['frTaraVolta', 'Bandas']) + '<div class="w">';
+  if (S.erro) o += '<div class="err">' + esc(S.erro) + '</div>';
+  o += '<div class="card" style="gap:6px"><div class="kv"><span>' + c.nb + (c.nb === 1 ? ' banda pesada' : ' bandas pesadas') + '</span><b>' + kgTxt(c.br) + ' kg</b></div><div class="s">' + S.frPes.map((z, n) => (n + 1) + 'ª ' + kgTxt(z.kg)).join(' · ') + '</div></div>';
+  o += '<div style="font-size:17px;font-weight:700">Quem carregou? Toque no carregador</div><div class="grid" style="grid-template-columns:1fr 1fr">';
+  [0, 1, 2, 3].forEach(i => { const y = t[i], on = h === i;
+    o += '<button class="fb" data-a="frHom" data-k="' + i + '"' + (on ? ' style="border:2px solid var(--g)"' : '') + '>' + homem(y ? '#1E5B2F' : on ? '#4A554C' : '#B9C4BB', 52) + '<b>Carregador ' + (i + 1) + '</b><span class="s">' + (y ? kgTxt(y.kg) + ' kg × ' + y.n + (y.n === 1 ? ' banda' : ' bandas') : 'não usado') + '</span></button>'; });
+  o += '</div>';
+  if (h != null) {
+    o += '<div class="card" style="gap:8px;border:2px solid var(--g)"><div class="lab">CARREGADOR ' + (h + 1) + ' · FOTO DA BALANÇA SÓ COM ELE</div>';
+    if (S.frEnv) o += '<div class="s" style="font-weight:700">Enviando a foto e lendo o peso…</div>';
+    else if (S.frFoto) o += (S.frLido ? '<div class="faixa" style="margin:0;border-radius:8px;background:#E4F0E6;color:var(--g)">PESO LIDO DA FOTO: ' + kgTxt(S.frLido) + ' KG · CONFIRA NA ROLETA</div>' : '') + '<img src="' + S.frFotoLocal + '" alt="Foto da balança" style="width:100%;max-height:200px;object-fit:contain;border-radius:10px;background:#111"><label class="lnk" style="text-align:center">trocar a foto<input type="file" accept="image/*" capture="environment" class="frCam" hidden></label>';
+    else o += '<label class="btn" style="display:flex;align-items:center;justify-content:center;gap:8px">📷 FOTO DA BALANÇA (LÊ O PESO)<input type="file" accept="image/*" capture="environment" class="frCam" hidden></label>';
+    o += '</div>';
+    const col = i => '<div class="pdW"><div class="pdC" data-c="' + i + '"><div class="pd0"></div>' + [0,1,2,3,4,5,6,7,8,9].map(n => '<div data-n="' + n + '"' + (n === S.rol[i] ? ' class="on"' : '') + '>' + n + '</div>').join('') + '<div class="pd0"></div></div></div>';
+    o += '<div class="rolw"><div class="lab">PESO DO CARREGADOR ' + (h + 1) + '</div><div class="pdLcd"><small>Peso kg</small><div class="pdDig" id="lcd">' + lcdHtml() + '</div></div>' +
+      '<div class="pdRl r6">' + col(0) + col(1) + col(2) + '<span class="pdV">,</span>' + col(3) + col(4) + col(5) + '</div><div class="pdLb"><span>100 kg</span><span>10 kg</span><span>1 kg</span><i></i><span>100 g</span><span>10 g</span><span>1 g</span></div>' +
+      '<div id="rlTxt" class="pdTx' + (v ? '' : ' z') + '">' + (v ? kgTxt(v) + ' kg' : 'gire os números para marcar o peso') + '</div></div>';
+    o += '<div class="card" style="align-items:center;gap:8px"><div class="lab">QUANTAS BANDAS ELE CARREGOU</div><div class="cnt"><button class="sq" data-a="frN" data-k="-1"' + (S.frN > 1 ? '' : ' disabled') + '>−1</button><b class="cn">' + S.frN + '</b><button class="sq" data-a="frN" data-k="1">+1</button></div></div>';
+    o += '<div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><button class="btn pg" data-a="frHomX">' + (x ? 'TIRAR' : 'CANCELAR') + '</button><button class="btn" data-a="frHomOk">SALVAR CARREGADOR ' + (h + 1) + '</button></div>';
+  }
+  const ok = c.np === c.nb && c.np > 0 && c.liq > 0;
+  o += '<div class="card" style="gap:6px' + (ok ? '' : ';background:var(--amb)') + '"><div class="lab"' + (ok ? '' : ' style="color:var(--am)"') + '>CONTA DA CARCAÇA</div>' +
+    '<div class="kv"><span>Peso bruto (' + c.nb + (c.nb === 1 ? ' banda' : ' bandas') + ')</span><b>' + kgTxt(c.br) + ' kg</b></div>' +
+    t.map((y, i) => y ? '<div class="kv"><span>− Carregador ' + (i + 1) + ' (' + kgTxt(y.kg) + ' × ' + y.n + ')</span><b>' + kgTxt(y.kg * y.n) + ' kg</b></div>' : '').join('') +
+    '<div class="kv" style="border-top:1px solid var(--ln);padding-top:6px;font-size:17px"><b style="text-align:left">Carcaça que chegou</b><b style="font-size:22px;color:var(--g)">' + kgTxt(Math.max(0, c.liq)) + ' kg</b></div>' +
+    (c.np !== c.nb ? '<div class="s" style="color:var(--am);font-weight:700">Passagens marcadas: ' + c.np + ' de ' + c.nb + ' bandas. A soma tem que dar ' + c.nb + '.</div>' : '') + '</div>';
+  o += '<button class="btn" data-a="frOk"' + (ok ? '' : ' disabled') + '>CONFIRMAR CARCAÇA · ' + kgTxt(Math.max(0, c.liq)) + ' KG</button>';
   return o + '</div>';
 }
 const plUltVal = c => { for (const r of plRecs(fornAtual())) { const i = r.itens.find(x => x.codigo === c && x.val && x.val.length); if (i) return i.val[0].v; } return ''; };
@@ -1171,9 +1209,21 @@ const AC = {
   async frVer(k) { const r = await fotoApi('foto_ver', { foto: k }); if (r.ok) window.open(r.url, '_blank'); else { S.erro = r.erro || 'Não abriu a foto.'; render(); } },
   frTira(k) { S.frPes.splice(+k, 1); render(); },
   frMais() { if (!frAdd()) return; render(); window.scrollTo(0, 0); },
-  frOk() { if ((rolVal() || !S.frPes.length) && !frAdd()) return;
+  frOk() { const car = prodC(S.plC).desenho === 'fr_carcaca';
+    if (car && S.frModo === 'tara') { const c = frConta(); if (c.np !== c.nb || !(c.liq > 0)) { S.erro = 'Confira a tara: as passagens têm que somar ' + c.nb + ' bandas.'; render(); return; }
+      S.pl[S.plC] = { pecas: 0, kg: c.liq, pes: S.frPes.slice(), tara: frTr().map((y, i) => y ? { h: i + 1, kg: y.kg, n: y.n, foto: y.foto || '' } : null).filter(Boolean) }; S.frModo = ''; S.erro = ''; navVoltar(null, { tela: 'plEsc' }); return; }
+    if ((rolVal() || !S.frPes.length) && !frAdd()) return;
     S.pl[S.plC] = { pecas: 0, kg: Math.round(S.frPes.reduce((a, z) => a + z.kg, 0) * 1000) / 1000, pes: S.frPes.slice() }; S.erro = ''; navVoltar(null, { tela: 'plEsc' }); },
-  plP(k) { if (fornAtual().fr) { const x = S.pl[k]; S.plC = k; S.frPes = x ? x.pes.slice() : []; S.frFoto = ''; S.frFotoLocal = ''; S.frEnv = false; S.frLido = 0; S.rol = [0, 0, 0, 0, 0, 0]; S.pes = []; S.erro = ''; S.tela = 'plProd'; render(); window.scrollTo(0, 0); return; }
+  frTaraIr() { if (rolVal() && !frAdd()) return; if (!S.frPes.length) { S.erro = 'Pese pelo menos uma banda antes da tara.'; render(); return; }
+    S.frModo = 'tara'; S.frHom = null; frTr(); S.frFoto = ''; S.frFotoLocal = ''; S.frLido = 0; S.erro = ''; render(); window.scrollTo(0, 0); },
+  frTaraVolta() { S.frModo = ''; S.frHom = null; S.rol = [0, 0, 0, 0, 0, 0]; S.frFoto = ''; S.frFotoLocal = ''; S.frLido = 0; S.erro = ''; render(); },
+  frHom(k) { const i = +k, y = frTr()[i]; S.frHom = i; const g = Math.round((y ? y.kg : 0) * 1000); S.rol = [100000, 10000, 1000, 100, 10, 1].map(d => Math.floor(g / d) % 10);
+    S.frN = y ? y.n : Math.max(1, frConta().nb - frConta().np); S.frFoto = y ? y.foto : ''; S.frFotoLocal = y ? (y.local || '') : ''; S.frLido = 0; S.erro = ''; render(); },
+  frN(k) { S.frN = Math.max(1, S.frN + (+k)); render(); },
+  frHomOk() { const kg = rolVal(); if (!(kg > 20) || kg > 250) { S.erro = 'Marque o peso do carregador (só ele na balança).'; render(); return; }
+    frTr()[S.frHom] = { kg: kg, n: S.frN, foto: S.frFoto || '', local: S.frFotoLocal || '' }; S.frHom = null; S.frFoto = ''; S.frFotoLocal = ''; S.frLido = 0; S.rol = [0, 0, 0, 0, 0, 0]; S.erro = ''; render(); },
+  frHomX() { frTr()[S.frHom] = null; S.frHom = null; S.frFoto = ''; S.frFotoLocal = ''; S.frLido = 0; S.rol = [0, 0, 0, 0, 0, 0]; S.erro = ''; render(); },
+  plP(k) { if (fornAtual().fr) { const x = S.pl[k]; S.plC = k; S.frPes = x ? x.pes.slice() : []; S.frFoto = ''; S.frFotoLocal = ''; S.frEnv = false; S.frLido = 0; S.frModo = ''; S.frHom = null; S.frTara = x && x.tara ? [0, 1, 2, 3].map(i => { const y = x.tara.find(t => t.h === i + 1); return y ? { kg: y.kg, n: y.n, foto: y.foto } : null; }) : null; S.rol = [0, 0, 0, 0, 0, 0]; S.pes = []; S.erro = ''; S.tela = 'plProd'; render(); window.scrollTo(0, 0); return; }
     const x = S.pl[k], g = Math.round((x ? x.kg : 0) * 1000); S.plC = k; S.cq = x ? x.pecas : 0; S.rol = [Math.floor(g / 10000) % 10, Math.floor(g / 1000) % 10, Math.floor(g / 100) % 10, Math.floor(g / 10) % 10, g % 10]; S.plTr = x ? x.troca : 0; S.plLt = x && x.val ? x.val.map(l => ({ v: l.v, pc: l.pc })) : null; S.pes = []; S.erro = ''; S.tela = 'plProd'; render(); window.scrollTo(0, 0); },
   plTr(k) { S.plTr = Math.max(0, S.plTr + (+k)); render(); },
   plOk() { const kg = rolVal();

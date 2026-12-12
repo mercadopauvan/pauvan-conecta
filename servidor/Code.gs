@@ -235,7 +235,8 @@ function recebimentos_(forn) {
     if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), custo: num_(r.custo), custo_ant: num_(r.custo_ant) });
     if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo),
       val: txt_(r.validade) ? txt_(r.validade).split(';').map(function (z) { var q = z.split(':'); return { v: q[0], pc: num_(q[1]) }; }) : [],
-      pes: txt_(r.pesagens) ? txt_(r.pesagens).split(';').map(function (z) { var q = z.split('|'); return { kg: num_(q[0]), foto: q[1] || '' }; }) : [] });
+      pes: txt_(r.pesagens) ? txt_(r.pesagens).split(';').map(function (z) { var q = z.split('|'); return { kg: num_(q[0]), foto: q[1] || '' }; }) : [],
+      tara: txt_(r.tara) ? txt_(r.tara).split(';').map(function (z) { var q = z.split('|'); return { h: num_(q[0]), kg: num_(q[1]), n: num_(q[2]), foto: q[3] || '' }; }) : [] });
   });
   return { receb: receb, un: un, pl: pl };
 }
@@ -441,7 +442,16 @@ function agir_(a, req, quem) {
         if (!p || !ps.length) return;
         if (ps.some(function (z) { return z.kg > 999; })) throw new Error('Peso inválido em ' + txt_(p.nome) + '.');
         var kgf = Math.round(ps.reduce(function (a, z) { return a + z.kg; }, 0) * 1000) / 1000;
-        lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: kgf, pecas: '', troca: '', custo: num_(p.custo), custo_ant: num_(p.custo), pesagens: ps.map(function (z) { return String(z.kg) + (z.foto ? '|' + z.foto : ''); }).join(';') });
+        // tara dos carregadores (carcaça): cada um com o peso dele e quantas bandas carregou
+        var tr = (i.tara || []).map(function (t) { return { h: Math.floor(num_(t.h)), kg: Math.round(num_(t.kg) * 1000) / 1000, n: Math.floor(num_(t.n)), foto: /^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9_-]+\.jpg$/.test(String(t.foto || '')) ? String(t.foto) : '' }; });
+        if (tr.length) {
+          if (tr.some(function (t) { return !(t.h >= 1 && t.h <= 4) || !(t.kg >= 20 && t.kg <= 250) || !(t.n >= 1); })) throw new Error('Tara inválida em ' + txt_(p.nome) + '.');
+          if (tr.reduce(function (a, t) { return a + t.n; }, 0) !== ps.length) throw new Error('As passagens da tara têm que somar ' + ps.length + ' bandas.');
+          kgf = Math.round((kgf - tr.reduce(function (a, t) { return a + t.kg * t.n; }, 0)) * 1000) / 1000;
+          if (!(kgf > 0)) throw new Error('A tara ficou maior que o peso das bandas. Confira.');
+        }
+        lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: kgf, pecas: '', troca: '', custo: num_(p.custo), custo_ant: num_(p.custo), pesagens: ps.map(function (z) { return String(z.kg) + (z.foto ? '|' + z.foto : ''); }).join(';'),
+          tara: tr.map(function (t) { return t.h + '|' + t.kg + '|' + t.n + (t.foto ? '|' + t.foto : ''); }).join(';') });
         return;
       }
       if (!p || !(pc > 0)) return;
