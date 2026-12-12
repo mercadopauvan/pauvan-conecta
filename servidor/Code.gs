@@ -232,7 +232,7 @@ function recebimentos_(forn) {
       if (t === 'KG') { x.pesagens = txt_(r.pesagens).split(';').map(num_).filter(function (v) { return v > 0; }); x.custo = num_(r.custo); x.custo_ant = num_(r.custo_ant); receb.push(x); }
       else { x.itens = []; (t === 'PL' ? pl : un).push(x); }
     }
-    if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), custo: num_(r.custo), custo_ant: num_(r.custo_ant) });
+    if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), custo: num_(r.custo), custo_ant: num_(r.custo_ant), val: txt_(r.validade).split(':')[0] || '' });
     if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo),
       val: txt_(r.validade) ? txt_(r.validade).split(';').map(function (z) { var q = z.split(':'); return { v: q[0], pc: num_(q[1]) }; }) : [],
       pes: txt_(r.pesagens) ? txt_(r.pesagens).split(';').map(function (z) { var q = z.split('|'); return { kg: num_(q[0]), foto: q[1] || '' }; }) : [],
@@ -408,7 +408,7 @@ function agir_(a, req, quem) {
   } else if (a === 'receb_lancar' || a === 'un_lancar') {
     soMercado_(quem);
     var fr = fornVisivel_(req.fornecedor, quem), tr = txt_(fr.tipo).toUpperCase(), agr = agora_(), idr = novoId_('R'), lr = [];
-    var dr = (txt_(fr.grupo).toUpperCase() === 'PRODUTORES RURAIS' || txt_(fr.id) === 'hidroponia') ? diaRetro_(req) : hoje_();
+    var dr = (txt_(fr.grupo).toUpperCase() === 'PRODUTORES RURAIS' || ['hidroponia', 'regina'].indexOf(txt_(fr.id)) > -1) ? diaRetro_(req) : hoje_();
     var prs = ler_('PRODUTOS').filter(function (p) { return sim_(p.ativo) && txt_(p.fornecedor) === txt_(fr.id); });
     var preco_ = function (v) { var n = Math.round(num_(v) * 100) / 100; if (!(n > 0) || n > 100) throw new Error('Preço inválido.'); return n; };
     if (a === 'receb_lancar') {
@@ -423,7 +423,13 @@ function agir_(a, req, quem) {
         var p = prs.filter(function (x) { return txt_(x.codigo) === String(i.codigo); })[0], q = Math.floor(num_(i.qtd));
         if (!p || !(q > 0)) return;
         if (q > 999) throw new Error('Quantidade inválida.');
-        lr.push({ id: idr, fornecedor: txt_(fr.id), dia: dr, em: agr, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: q, custo: preco_(i.custo), custo_ant: preco_(i.custo_ant || i.custo) });
+        // validade no recebimento (ovos da Regina): obrigatória, vai para a planilha de validade
+        var vu = String(i.val || '').slice(0, 10);
+        if (txt_(fr.id) === 'regina') {
+          var vlu = (Number(dr.slice(0, 4)) + 2) + dr.slice(4);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(vu) || vu < dr || vu > vlu) throw new Error('Coloque a validade de ' + txt_(p.nome) + '.');
+        } else vu = '';
+        lr.push({ id: idr, fornecedor: txt_(fr.id), dia: dr, em: agr, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: q, custo: preco_(i.custo), custo_ant: preco_(i.custo_ant || i.custo), validade: vu ? vu + ':' + q : '' });
       });
       if (!lr.length) throw new Error('Conte pelo menos um produto.');
     }
