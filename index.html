@@ -602,8 +602,9 @@ function telaPl(f) {
   if (!pend.length) o += '<div class="card"><div class="s">Nada recebido ainda.</div></div>';
   pend.forEach(r => {
     o += '<div class="card" style="gap:6px"><div class="kv"><b style="text-align:left;font-size:17px">' + diaTxt(r.dia) + '</b>' + (ac ? '<b>' + brl(r.itens.reduce((a, i) => a + i.kg * i.custo, 0)) + '</b>' : '') + '</div>' +
-      r.itens.map(i => '<div><b>' + esc(i.nome) + '</b><div class="s">' + (fr ? ((i.pes || []).length > 1 ? i.pes.length + ' pesagens: ' + i.pes.map(z => kgTxt(z.kg)).join(' + ') + ' = ' : '') + kgTxt(i.kg) + ' kg' : pcTxt(i.pecas) + ' · ' + kgTxt(i.kg) + ' kg') + (ac ? ' × ' + brl(i.custo) + ' = ' + brl(i.kg * i.custo) : '') + '</div>' + ((i.pes || []).filter(z => z.foto).length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + i.pes.filter(z => z.foto).map((z, n) => '<button class="lnk" data-a="frVer" data-k="' + esc(z.foto) + '">📷 foto ' + (n + 1) + ' (' + kgTxt(z.kg) + ' kg)</button>').join('') + '</div>' : '') + '</div>' + (i.troca ? '<div class="s" style="color:var(--g);font-weight:600">+ troca recebida: ' + pcTxt(i.troca) + '</div>' : '')).join('') +
+      r.itens.map(i => '<div><b>' + esc(i.nome) + '</b><div class="s">' + (fr ? ((i.pes || []).length > 1 ? i.pes.length + ' pesagens: ' + i.pes.map(z => kgTxt(z.kg)).join(' + ') + ' = ' : '') + kgTxt(i.kg) + ' kg' : pcTxt(i.pecas) + ' · ' + kgTxt(i.kg) + ' kg') + (ac ? ' × ' + brl(i.custo) + ' = ' + brl(i.kg * i.custo) : '') + '</div>' + ((i.val || []).length ? '<div class="s">Validade ' + i.val.map(l => dm(l.v) + (i.val.length > 1 ? ' (' + pcTxt(l.pc) + ')' : '')).join(' · ') + '</div>' : '') + ((i.pes || []).filter(z => z.foto).length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + i.pes.filter(z => z.foto).map((z, n) => '<button class="lnk" data-a="frVer" data-k="' + esc(z.foto) + '">📷 foto ' + (n + 1) + ' (' + kgTxt(z.kg) + ' kg)</button>').join('') + '</div>' : '') + '</div>' + (i.troca ? '<div class="s" style="color:var(--g);font-weight:600">+ troca recebida: ' + pcTxt(i.troca) + '</div>' : '')).join('') +
       '<div class="s">Recebido por ' + esc(r.por) + ' · ' + dm(r.em) + ' às ' + esc(r.em.slice(11)) + '</div>' +
+      '<button class="btn zap" style="min-height:44px;font-size:14px" data-a="plZapRec" data-k="' + esc(r.id) + '">ENVIAR NO WHATSAPP</button>' +
       ((r.em || '').slice(0, 10) === hj && !r.itens.some(i => i.troca) ? '<button class="btn pg" data-a="xreceb" data-k="' + esc(r.id) + '">Excluir este recebimento</button>' : '') + '</div>';
   });
   const pr = (S.est.percas || []).filter(x => x.fornecedor === f.id && x.data === hj);
@@ -620,7 +621,7 @@ function telaPlEsc() {
     o += '<button class="fb" data-a="plP" data-k="' + esc(p.codigo) + '"' + (x ? ' style="border:2px solid var(--g)"' : '') + '>' + des(p.desenho, 64) + '<b>' + esc(p.nome) + '</b><span class="s">' + (x ? '✓ ' + (fr ? (x.pes.length > 1 ? x.pes.length + ' pesagens · ' : '') : pcTxt(x.pecas) + ' · ') + kgTxt(x.kg) + ' kg' : fr ? 'quilo' : 'peça e quilo') + '</span>' + (tr[p.codigo] && !x ? '<span class="chip a">troca: ' + pcTxt(tr[p.codigo]) + '</span>' : '') + '</button>'; });
   o += '</div>';
   const ks = Object.keys(it);
-  if (ks.length) o += '<div class="card" style="gap:6px"><div class="lab">ESTA ENTREGA</div>' + ks.map(c => '<div class="kv"><span>' + esc(prodC(c).nome) + '</span><b>' + (fr ? '' : pcTxt(it[c].pecas) + ' · ') + kgTxt(it[c].kg) + ' kg</b></div>' + (it[c].troca ? '<div class="s" style="color:var(--g);font-weight:600">+ troca: ' + pcTxt(it[c].troca) + '</div>' : '')).join('') + '</div>';
+  if (ks.length) o += '<div class="card" style="gap:6px"><div class="lab">ESTA ENTREGA</div>' + ks.map(c => '<div class="kv"><span>' + esc(prodC(c).nome) + '</span><b>' + (fr ? '' : pcTxt(it[c].pecas) + ' · ') + kgTxt(it[c].kg) + ' kg</b></div>' + (it[c].val ? '<div class="s">Validade ' + it[c].val.map(l => dm(l.v) + (it[c].val.length > 1 ? ' (' + pcTxt(l.pc) + ')' : '')).join(' · ') + '</div>' : '') + (it[c].troca ? '<div class="s" style="color:var(--g);font-weight:600">+ troca: ' + pcTxt(it[c].troca) + '</div>' : '')).join('') + '</div>';
   o += '<button class="btn" data-a="plLancar"' + (ks.length ? '' : ' disabled') + '>LANÇAR RECEBIMENTO</button>';
   return o + '</div>';
 }
@@ -644,6 +645,21 @@ function telaFrProd(f) {
   o += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn b2" data-a="frMais">+ OUTRA PESAGEM</button><button class="btn" data-a="frOk">CONFIRMAR</button></div>';
   return o + '</div>';
 }
+const plUltVal = c => { for (const r of plRecs(fornAtual())) { const i = r.itens.find(x => x.codigo === c && x.val && x.val.length); if (i) return i.val[0].v; } return ''; };
+const plLotes = () => S.plLt || (S.plLt = [{ v: '', pc: 0 }]);
+const plPc0 = () => Math.max(0, S.cq - plLotes().slice(1).reduce((a, l) => a + l.pc, 0));
+function plValCard(p) {
+  const lt = plLotes(), h = S.est.hoje, ult = plUltVal(S.plC), dias = v => v ? Math.round((dt(v) - dt(h)) / 864e5) : null;
+  const inp = (i, v) => '<input type="date" id="plVal' + i + '" value="' + v + '" min="' + (S.gdDia || h) + '" style="font-size:18px;padding:12px;border:1px solid #ccc;border-radius:10px;width:100%;box-sizing:border-box">';
+  const info = v => { const d = dias(v); return v ? '<div class="s" style="font-weight:600;color:' + (d < 10 ? 'var(--vm)' : 'var(--g)') + '">Vence ' + diaTxt(v).toLowerCase() + ' · ' + (d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias') + '</div>' : '<div class="s" style="color:var(--am);font-weight:600">Escolha a data que está na embalagem</div>'; };
+  let o = '<div class="card' + (lt[0].v ? '' : ' alt') + '" style="gap:8px"><div class="lab">VALIDADE' + (lt.length > 1 ? ' · ' + pcTxt(plPc0()) : '') + '</div>' + inp(0, lt[0].v) +
+    (ult && ult >= h && lt[0].v !== ult ? '<button class="btn b2" style="min-height:44px;font-size:14px" data-a="plValUlt">MESMA DA ÚLTIMA ENTREGA · ' + dm(ult) + '</button>' : '') + info(lt[0].v);
+  lt.slice(1).forEach((l, j) => { const i = j + 1;
+    o += '<div style="border-top:1px solid var(--ln);padding-top:10px;display:flex;flex-direction:column;gap:8px"><div class="kv"><span class="lab" style="margin:0">OUTRA VALIDADE</span><button class="lnk" data-a="plValX" data-k="' + i + '">tirar</button></div>' + inp(i, l.v) +
+      '<div class="s" style="text-align:center">Quantas peças com esta validade</div><div class="cnt"><button class="sq" data-a="plValPc" data-k="' + i + '|-1"' + (l.pc > 1 ? '' : ' disabled') + '>−1</button><b class="cn">' + l.pc + '</b><button class="sq" data-a="plValPc" data-k="' + i + '|1"' + (plPc0() > 1 ? '' : ' disabled') + '>+1</button></div>' + info(l.v) + '</div>'; });
+  if (S.cq > 1) o += '<button class="btn b2" style="min-height:44px;font-size:14px" data-a="plValMais">+ TEM PEÇA COM OUTRA VALIDADE</button>';
+  return o + '</div>';
+}
 function telaPlProd() {
   if (fornAtual().fr) return telaFrProd(fornAtual());
   const f = fornAtual(), p = prodC(S.plC), tr = plTrocas(f)[S.plC] || 0;
@@ -656,6 +672,7 @@ function telaPlProd() {
   o += '<div class="rolw"><div class="lab">PESO TOTAL DAS PEÇAS</div><div class="pdLb0">Gire os números até ficar igual à balança</div><div class="pdLcd"><small>Peso kg</small><div class="pdDig" id="lcd">' + lcdHtml() + '</div></div>' +
     '<div class="pdRl">' + col(0) + col(1) + '<span class="pdV">,</span>' + col(2) + col(3) + col(4) + '</div><div class="pdLb"><span>10 kg</span><span>1 kg</span><i></i><span>100 g</span><span>10 g</span><span>1 g</span></div>' +
     '<div id="rlTxt" class="pdTx' + (v ? '' : ' z') + '">' + (v ? kgTxt(v) + ' kg chegando' : 'gire os números para marcar o peso') + '</div></div>';
+  o += plValCard(p);
   if (tr) o += '<div class="card" style="border:2px solid #E7B26B;align-items:center;gap:8px"><div class="lab" style="color:var(--am)">TROCA PENDENTE: ' + pcTxt(tr) + '</div><div class="s">Quantas peças ele trouxe de troca (fora a entrega)?</div><div class="cnt"><button class="sq" data-a="plTr" data-k="-1"' + (S.plTr ? '' : ' disabled') + '>−1</button><b class="cn' + (S.plTr ? '' : ' z') + '">' + S.plTr + '</b><button class="sq" data-a="plTr" data-k="1"' + (S.plTr < tr ? '' : ' disabled') + '>+1</button></div></div>';
   o += '<button class="btn" data-a="plOk">CONFIRMAR ' + esc(p.nome.toUpperCase()) + '</button>';
   return o + '</div>';
@@ -1155,13 +1172,25 @@ const AC = {
   frOk() { if ((rolVal() || !S.frPes.length) && !frAdd()) return;
     S.pl[S.plC] = { pecas: 0, kg: Math.round(S.frPes.reduce((a, z) => a + z.kg, 0) * 1000) / 1000, pes: S.frPes.slice() }; S.erro = ''; navVoltar(null, { tela: 'plEsc' }); },
   plP(k) { if (fornAtual().fr) { const x = S.pl[k]; S.plC = k; S.frPes = x ? x.pes.slice() : []; S.frFoto = ''; S.frFotoLocal = ''; S.frEnv = false; S.rol = [0, 0, 0, 0, 0, 0]; S.pes = []; S.erro = ''; S.tela = 'plProd'; render(); window.scrollTo(0, 0); return; }
-    const x = S.pl[k], g = Math.round((x ? x.kg : 0) * 1000); S.plC = k; S.cq = x ? x.pecas : 0; S.rol = [Math.floor(g / 10000) % 10, Math.floor(g / 1000) % 10, Math.floor(g / 100) % 10, Math.floor(g / 10) % 10, g % 10]; S.plTr = x ? x.troca : 0; S.pes = []; S.erro = ''; S.tela = 'plProd'; render(); window.scrollTo(0, 0); },
+    const x = S.pl[k], g = Math.round((x ? x.kg : 0) * 1000); S.plC = k; S.cq = x ? x.pecas : 0; S.rol = [Math.floor(g / 10000) % 10, Math.floor(g / 1000) % 10, Math.floor(g / 100) % 10, Math.floor(g / 10) % 10, g % 10]; S.plTr = x ? x.troca : 0; S.plLt = x && x.val ? x.val.map(l => ({ v: l.v, pc: l.pc })) : null; S.pes = []; S.erro = ''; S.tela = 'plProd'; render(); window.scrollTo(0, 0); },
   plTr(k) { S.plTr = Math.max(0, S.plTr + (+k)); render(); },
   plOk() { const kg = rolVal();
     if (!S.cq) { S.erro = 'Conte as peças que chegaram.'; render(); return; }
     if (!(kg > 0)) { S.erro = 'Gire a roleta até o peso da balança.'; render(); return; }
     if (kg / S.cq > 8) { S.erro = 'Peso muito alto para ' + pcTxt(S.cq) + '. Confira o peso na roleta.'; render(); return; }
-    S.pl[S.plC] = { pecas: S.cq, kg: kg, troca: S.plTr }; S.erro = ''; navVoltar(null, { tela: 'plEsc' }); },
+    const lt = plLotes(); if (lt.some(l => !l.v)) { S.erro = 'Coloque a validade que está na embalagem.'; render(); return; }
+    if (lt.some(l => l.v < (S.gdDia || S.est.hoje))) { S.erro = 'A validade não pode ser antes do dia da entrega. Confira a data.'; render(); return; }
+    if (lt.length > 1 && plPc0() < 1) { S.erro = 'Confira as peças de cada validade.'; render(); return; }
+    const val = lt.map((l, i) => ({ v: l.v, pc: i ? l.pc : plPc0() }));
+    S.pl[S.plC] = { pecas: S.cq, kg: kg, troca: S.plTr, val: val }; S.plLt = null; S.erro = ''; navVoltar(null, { tela: 'plEsc' }); },
+  plZapRec(k) { const f = fornAtual(), r = plRecs(f).find(x => x.id === k); if (!r) return;
+    const t = '*Mercado Pauvan · recebimento*\n' + dataLonga(r.dia) + '\n' + f.nome.split(' · ')[0] + '\n\n' + r.itens.map(i => '• ' + i.nome + ': ' + (f.fr ? '' : pcTxt(i.pecas) + ' · ') + kgTxt(i.kg) + ' kg' + ((i.val || []).length ? '\n   validade ' + i.val.map(l => dm(l.v) + (i.val.length > 1 ? ' (' + pcTxt(l.pc) + ')' : '')).join(' · ') : '')).join('\n') +
+      '\n\nRecebido por ' + r.por + '.\nQualquer diferença, fale com o mercado.';
+    try { navigator.clipboard.writeText(t); } catch (e) {} window.open(gdZapUrl(t), '_blank'); },
+  plValUlt() { plLotes()[0].v = plUltVal(S.plC); render(); },
+  plValMais() { if (plPc0() > 1) { plLotes().push({ v: '', pc: 1 }); render(); } },
+  plValX(k) { plLotes().splice(+k, 1); render(); },
+  plValPc(k) { const [i, d] = k.split('|').map(Number), l = plLotes()[i]; if (d < 0 ? l.pc > 1 : plPc0() > 1) l.pc += d; render(); },
   async plLancar() { const it = Object.keys(S.pl).map(c => Object.assign({ codigo: c }, S.pl[c])); if (await chamar('pl_lancar', { fornecedor: S.forn, itens: it, dia: S.gdDia || S.est.hoje })) { S.pl = null; navVoltar(null, { tela: 'forn' }); } },
   plZapTr() { const f = fornAtual(), tr = plTrocas(f), pe = (S.est.percas || []).filter(x => x.fornecedor === f.id && x.troca === 'PENDENTE').sort((a, b) => a.data < b.data ? -1 : 1);
     const t = '*Mercado Pauvan · troca de queijos*\n' + dataLonga(S.est.hoje) + '\n\nTemos queijo para trocar. Por favor, traga na próxima entrega:\n' + Object.keys(tr).map(c => '• ' + prodC(c).nome + ': ' + pcTxt(tr[c])).join('\n') +
@@ -1215,7 +1244,7 @@ const AC = {
   async xperca(k) { if (confirm('Excluir esta perca?')) { await chamar('perca_excluir', { id: k }); render(); } },
   zerar() { if (confirm('Apagar os lançamentos de teste deste aparelho?')) { try { localStorage.removeItem('conecta_demo_soares'); } catch (e) {} window.__db = null; if (S.est) entrar(); } }
 };
-el.addEventListener('change', e => { const t = e.target; if (t.id === 'gdDiaIn') { const h = S.est.hoje; S.gdDia = t.value && t.value <= h && t.value >= gdMin() ? t.value : h; render(); return; } if (t.dataset && t.dataset.v) S.val[t.dataset.v] = t.value; });
+el.addEventListener('change', e => { const t = e.target; if (/^plVal\d$/.test(t.id)) { const l = plLotes()[+t.id.slice(5)]; if (l) l.v = t.value || ''; render(); return; } if (t.id === 'gdDiaIn') { const h = S.est.hoje; S.gdDia = t.value && t.value <= h && t.value >= gdMin() ? t.value : h; render(); return; } if (t.dataset && t.dataset.v) S.val[t.dataset.v] = t.value; });
 el.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b && !b.disabled && AC[b.dataset.a]) AC[b.dataset.a](b.dataset.k, b);

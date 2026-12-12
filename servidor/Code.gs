@@ -234,6 +234,7 @@ function recebimentos_(forn) {
     }
     if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), custo: num_(r.custo), custo_ant: num_(r.custo_ant) });
     if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo),
+      val: txt_(r.validade) ? txt_(r.validade).split(';').map(function (z) { var q = z.split(':'); return { v: q[0], pc: num_(q[1]) }; }) : [],
       pes: txt_(r.pesagens) ? txt_(r.pesagens).split(';').map(function (z) { var q = z.split('|'); return { kg: num_(q[0]), foto: q[1] || '' }; }) : [] });
   });
   return { receb: receb, un: un, pl: pl };
@@ -445,7 +446,12 @@ function agir_(a, req, quem) {
       }
       if (!p || !(pc > 0)) return;
       if (pc > 999 || !(kg > 0) || kg > 200 || kg / pc > 8) throw new Error('Peso ou quantidade inválida em ' + txt_(p.nome) + '.');
-      lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: kg, pecas: pc, troca: tq || '', custo: num_(p.custo), custo_ant: num_(p.custo) });
+      var vl = (i.val || []).map(function (l) { return { v: String(l.v || '').slice(0, 10), pc: Math.floor(num_(l.pc)) }; });
+      if (!vl.length) throw new Error('Coloque a validade de ' + txt_(p.nome) + '.');
+      var vlim = (Number(dp.slice(0, 4)) + 3) + dp.slice(4);
+      if (vl.some(function (l) { return !/^\d{4}-\d{2}-\d{2}$/.test(l.v) || l.v < dp || l.v > vlim || !(l.pc > 0); })) throw new Error('Validade inválida em ' + txt_(p.nome) + '. Confira a data.');
+      if (vl.reduce(function (a, l) { return a + l.pc; }, 0) !== pc) throw new Error('As peças das validades não batem com o total de ' + txt_(p.nome) + '.');
+      lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: kg, pecas: pc, troca: tq || '', custo: num_(p.custo), custo_ant: num_(p.custo), validade: vl.map(function (l) { return l.v + ':' + l.pc; }).join(';') });
       if (tq) baixaTroca_(txt_(fp.id), txt_(p.codigo), tq, agp);
     });
     if (!lp.length) throw new Error(frp ? 'Informe pelo menos um produto.' : 'Informe pelo menos um queijo.');
