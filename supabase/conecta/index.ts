@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Função "conecta" do Pauvan Conecta no Supabase (v14, 10/12/2026: fotos da balança). Roda o Code.gs do Conecta (mesmas regras) sobre o banco.
+// Função "conecta" do Pauvan Conecta no Supabase (v15, 12/12/2026: leitura do peso da foto pelo Gemini). Roda o Code.gs do Conecta (mesmas regras) sobre o banco.
 // O PIN continua sendo conferido no App Pauvan; a planilha PAUVAN CONECTA vira espelho (o Apps Script copia do banco).
 import { criarEnv, embrulhar } from './shim.js';
 
@@ -88,6 +88,7 @@ async function espelhar() { // a planilha PAUVAN CONECTA copia o que mudou
 async function teste(req) {
   const t = await chave('SUPA_TESTE');
   if (!t || req.teste !== t) return { ok: false, erro: 'teste não liberado' };
+  if (req.lerFoto) return { ok: true, kg: await lerPeso(String(req.lerFoto)) };
   if (req.req) return executar((m) => m.rodar(req.req), req.pinNome ? { nome: req.pinNome } : null);
   return executar((m) => m.estadoDe(req.quem));
 }
@@ -111,9 +112,27 @@ async function fotoSubir(req) {
   if (bin[0] !== 0xff || bin[1] !== 0xd8) throw new Error('A foto precisa ser JPG.');
   const dia = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10), nome = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
   const path = `${forn}/${dia}/${nome}.jpg`;
-  const r = await fetch(`${SB}/storage/v1/object/conecta-fotos/${path}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'image/jpeg' }, body: bin });
+  const [r, kg] = await Promise.all([
+    fetch(`${SB}/storage/v1/object/conecta-fotos/${path}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'image/jpeg' }, body: bin }),
+    req.ler ? lerPeso(b64).catch(() => null) : Promise.resolve(undefined),
+  ]);
   if (!r.ok) throw new Error('Não consegui guardar a foto (' + r.status + ').');
-  return { ok: true, foto: path };
+  const out = { ok: true, foto: path };
+  if (req.ler) out.kg = kg;
+  return out;
+}
+// lê o peso do visor da balança pela foto (Gemini); devolve número em kg ou null
+async function lerPeso(b64) {
+  const k = await chave('SUPA_GEMINI'); if (!k) return null;
+  const corpo = { contents: [{ parts: [{ text: 'Foto do visor de uma balança. Leia o número de peso mostrado no visor (em kg, com as casas decimais que aparecem). Se não der para ler com certeza, use null. Responda só JSON: {"kg": numero ou null}' }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } };
+  for (const m of ['gemini-3.5-flash-lite', 'gemini-3.5-flash']) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    if (!r.ok) continue;
+    const j = await r.json().catch(() => ({}));
+    const t = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text) || '';
+    try { const kg = Number(JSON.parse(t).kg); return kg > 0 && kg < 1000 ? Math.round(kg * 1000) / 1000 : null; } catch (_e) { return null; }
+  }
+  return null;
 }
 async function fotoVer(req) {
   await doMercado(req);
