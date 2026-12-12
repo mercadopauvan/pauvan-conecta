@@ -593,7 +593,7 @@ function telaPl(f) {
   if (dk.length) o += '<div class="kv"><span>Percas a descontar</span><b>' + kgTxt(dk.reduce((a, c) => a + ds[c].kg, 0)) + ' kg' + (ac ? ' · − ' + brl(dv) : '') + '</b></div>' + (ac && pend.length ? '<div class="kv"><span>Valor esperado da nota</span><b style="font-size:20px">' + brl(vT - dv) + '</b></div>' : '');
   if (pend.length && ac) o += '<button class="btn zap" data-a="plZapFe">ENVIAR O FECHAMENTO NO WHATSAPP</button>';
   o += '</div>';
-  if (dk.length) o += '<div class="card" style="border:2px solid #E7B26B;gap:6px"><div class="lab" style="color:var(--am)">PERCA · DESCONTAR NA PRÓXIMA NOTA</div>' + dk.map(c => { const p = prodC(c); return '<div style="display:flex;align-items:center;gap:10px">' + des(p.desenho, 36) + '<span style="flex:1">' + esc(p.nome) + '</span><b>' + kgTxt(ds[c].kg) + ' kg' + (ac ? ' · ' + brl(ds[c].v) : '') + '</b></div>'; }).join('') + '</div>';
+  if (dk.length) o += '<div class="card" style="border:2px solid #E7B26B;gap:6px"><div class="lab" style="color:var(--am)">PERCA · DESCONTAR NA PRÓXIMA NOTA</div>' + dk.map(c => { const p = prodC(c); return '<div style="display:flex;align-items:center;gap:10px">' + des(p.desenho, 36) + '<span style="flex:1">' + esc(p.nome) + '</span><b>' + kgTxt(ds[c].kg) + ' kg' + (ac ? ' · ' + brl(ds[c].v) : '') + '</b></div>'; }).join('') + '<button class="btn zap" style="min-height:44px;font-size:14px" data-a="plZapPer">ENVIAR A PERCA NO WHATSAPP</button></div>';
   if (ac) { const nh = notaHtml(f.id); if (nh) o += '<div class="lab">NOTAS FISCAIS</div><div class="card" style="gap:8px">' + nh + '</div>'; }
   const tk = Object.keys(tr);
   if (tk.length) o += '<div class="card" style="border:2px solid #E7B26B;gap:6px"><div class="lab" style="color:var(--am)">TROCA PENDENTE · ELE TRAZ NA PRÓXIMA ENTREGA</div>' + tk.map(c => { const p = prodC(c); return '<div style="display:flex;align-items:center;gap:10px">' + des(p.desenho, 36) + '<span style="flex:1">' + esc(p.nome) + '</span><b>' + pcTxt(tr[c]) + '</b></div>'; }).join('') + '<button class="btn zap" data-a="plZapTr">AVISAR A TROCA NO WHATSAPP</button></div>';
@@ -1186,6 +1186,11 @@ const AC = {
   plZapRec(k) { const f = fornAtual(), r = plRecs(f).find(x => x.id === k); if (!r) return;
     const t = '*Mercado Pauvan · recebimento*\n' + dataLonga(r.dia) + '\n' + f.nome.split(' · ')[0] + '\n\n' + r.itens.map(i => '• ' + i.nome + ': ' + (f.fr ? '' : pcTxt(i.pecas) + ' · ') + kgTxt(i.kg) + ' kg' + ((i.val || []).length ? '\n   validade ' + i.val.map(l => dm(l.v) + (i.val.length > 1 ? ' (' + pcTxt(l.pc) + ')' : '')).join(' · ') : '')).join('\n') +
       '\n\nRecebido por ' + r.por + '.\nQualquer diferença, fale com o mercado.';
+    try { navigator.clipboard.writeText(t); } catch (e) {} window.open(gdZapUrl(t), '_blank'); },
+  plZapPer() { const f = fornAtual(), ps = (S.est.percas || []).filter(x => x.fornecedor === f.id && x.troca === 'DESCONTO' && !x.acerto).sort((a, b) => a.data < b.data ? -1 : 1); if (!ps.length) return;
+    const tot = {}; ps.forEach(x => { tot[x.nome] = (tot[x.nome] || 0) + x.qtd; });
+    const t = '*Mercado Pauvan · perca de produto*\n' + f.nome.split(' · ')[0] + '\n\n' + ps.map(x => '• ' + dm(x.data) + ' · ' + x.nome + ': ' + kgTxt(x.qtd) + ' kg' + (x.motivo ? ' (' + String(x.motivo).toLowerCase() + ')' : '')).join('\n') +
+      '\n\n*Total a descontar na próxima nota:*\n' + Object.keys(tot).map(n => '• ' + n + ': ' + kgTxt(tot[n]) + ' kg').join('\n');
     try { navigator.clipboard.writeText(t); } catch (e) {} window.open(gdZapUrl(t), '_blank'); },
   plValUlt() { plLotes()[0].v = plUltVal(S.plC); render(); },
   plValMais() { if (plPc0() > 1) { plLotes().push({ v: '', pc: 1 }); render(); } },
