@@ -635,8 +635,7 @@ function telaFrProd(f) {
   if (car) {
     o += '<div class="card" style="gap:8px"><div class="lab">' + (S.frPes.length + 1) + 'ª PESAGEM · FOTO DA BALANÇA (OPCIONAL)</div>';
     if (S.frEnv) o += '<div class="s" style="font-weight:700">Enviando a foto e lendo o peso…</div>';
-    else if (S.frFoto && S.frLido) o += '<div class="faixa" style="margin:0;border-radius:8px;background:#E4F0E6;color:var(--g)">PESO LIDO DA FOTO: ' + kgTxt(S.frLido) + ' KG · CONFIRA NA ROLETA</div>';
-    else if (S.frFoto) o += '<img src="' + S.frFotoLocal + '" alt="Foto da balança" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#111"><label class="lnk" style="text-align:center">trocar a foto<input type="file" accept="image/*" capture="environment" class="frCam" hidden></label>';
+    else if (S.frFoto) o += (S.frLido ? '<div class="faixa" style="margin:0;border-radius:8px;background:#E4F0E6;color:var(--g)">PESO LIDO DA FOTO: ' + kgTxt(S.frLido) + ' KG · CONFIRA NA ROLETA</div>' : '') + '<img src="' + S.frFotoLocal + '" alt="Foto da balança" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#111"><label class="lnk" style="text-align:center">trocar a foto<input type="file" accept="image/*" capture="environment" class="frCam" hidden></label>';
     else o += '<label class="btn" style="display:flex;align-items:center;justify-content:center;gap:8px">📷 TIRAR FOTO DA BALANÇA (LÊ O PESO)<input type="file" accept="image/*" capture="environment" class="frCam" hidden></label><div class="s">Tire a foto do visor: o Conecta lê o peso e já marca na roleta. A foto não é obrigatória.</div>';
     o += '</div>';
   }
