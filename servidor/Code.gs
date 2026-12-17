@@ -530,6 +530,10 @@ function agir_(a, req, quem) {
     if (txt_(fa.tipo).toUpperCase() !== 'AC') throw new Error('Este fornecedor não é de acerto acumulado.');
     var ca = contaAc_(fa, !!req.desc, req.fun !== false);
     if (!ca.abertos.length) throw new Error('Nenhuma entrega em aberto.');
+    if (req.ids != null) { // a conta que a pessoa conferiu na tela tem que ser a mesma do banco
+      var idsBanco = ca.abertos.map(function (r) { return txt_(r.id); }).concat(ca.pa.map(function (r) { return txt_(r.id); })).sort().join(',');
+      if (idsBanco !== String(req.ids)) throw new Error('A CONTA MUDOU: entrou entrega ou perca nova desde que a tela abriu. Já atualizei — confira os valores e toque de novo.');
+    }
     var ida = novoId_('A'), aga = agora_();
     incluir_('ACERTOS', [{ id: ida, fornecedor: txt_(fa.id), em: aga, por: quem.nome, de: ca.conta.dias[0], ate: ca.conta.dias[ca.conta.dias.length - 1], total: ca.conta.total, funrural: ca.conta.fun, percas: ca.conta.per, desc_nf: ca.conta.desc, final: ca.conta.final, dados: JSON.stringify(ca.conta) }]);
     ca.abertos.forEach(function (r) { gravar_('RECEBIMENTOS', r._lin, { acerto: ida, pago_por: quem.nome, pago_em: aga }); });

@@ -1280,7 +1280,9 @@ const AC = {
   async gdContOk() { const per = S.gdModo === 'per';
     if (await chamar(per ? 'gd_perca' : 'gd_lancar', { fornecedor: S.forn, codigo: S.gdP, pesagens: [S.cq], kg: S.cq, custo: S.preco, custo_ant: S.precoBase, motivo: S.motivo, dia: S.gdDia || S.est.hoje })) { S.gdP = null;
       if (navProf() >= 2) { NAV_OVER = { tela: 'forn' }; history.go(-2); } else { S.tela = 'forn'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); } } },
-  async gdPago() { if (await chamar('gd_acerto', { fornecedor: S.forn, desc: !!S.gdDesc, fun: !!S.gdFun })) { S.tela = 'gdHist'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); } },
+  async gdPago() { const ids = gdAb().map(r => r.id).concat(gdPa().map(r => r.id)).sort().join(',');
+    if (await chamar('gd_acerto', { fornecedor: S.forn, desc: !!S.gdDesc, fun: !!S.gdFun, ids: ids })) { S.tela = 'gdHist'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); }
+    else if (/MUDOU/.test(S.erro || '')) { const e = S.erro; if (await chamar('estado')) { S.erro = e; render(); window.scrollTo(0, 0); } } },
   async lancarKg() { if (S.gdP && fornAtual().gd) { const v = rolVal(), ps = S.pes.concat(v ? [v] : []), per = S.gdModo === 'per';
       if (await chamar(per ? 'gd_perca' : 'gd_lancar', { fornecedor: S.forn, codigo: S.gdP, pesagens: ps, kg: ps.reduce((a, b) => a + b, 0), custo: S.preco, custo_ant: S.precoBase, motivo: S.motivo, dia: S.gdDia || S.est.hoje })) { S.gdP = null;
         if (navProf() >= 2) { NAV_OVER = { tela: 'forn' }; history.go(-2); } else { S.tela = 'forn'; NAV_REPLACE = true; render(); window.scrollTo(0, 0); } }
