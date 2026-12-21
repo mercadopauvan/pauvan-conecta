@@ -636,7 +636,7 @@ function telaFrFrig(f) {
   const p = prodC(S.plC), ps = frFgP(), v = rolVal(), tot = Math.round(ps.reduce((a, z) => a + z.kg, 0) * 1000) / 1000;
   let o = hdr('Receber ' + p.nome.toLowerCase(), f.nome + ' · ' + diaTxt(S.gdDia || S.est.hoje).toLowerCase(), ['voltar', 'Voltar']) + '<div class="w">';
   if (S.erro) o += '<div class="err">' + esc(S.erro) + '</div>';
-  o += '<div class="card" style="flex-direction:row;align-items:center;gap:12px">' + des(p.desenho, 56) + '<div style="flex:1"><b style="font-size:16px">' + esc(p.nome) + '</b>' + (veAcerto() ? '<div class="s">' + brl(p.custo) + ' kg</div>' : '') + '</div></div>' + frTipoSeg();
+  o += '<div class="card" style="flex-direction:row;align-items:center;gap:12px">' + des(p.desenho, 56) + '<div style="flex:1"><b style="font-size:16px">' + esc(p.nome) + '</b>' + '' + '</div></div>' + frTipoSeg();
   o += '<div class="card" style="background:var(--amb);gap:4px"><div class="lab" style="color:var(--am)">SEM PESAGEM LOCAL</div><div class="s" style="color:#5b3a00">Use quando as bandas não foram pesadas no mercado. Marque na roleta o peso de cada banda que o pessoal do frigorífico informou. Não tem foto da balança nem desconto de tara.</div></div>';
   const col = i => '<div class="pdW"><div class="pdC" data-c="' + i + '"><div class="pd0"></div>' + [0,1,2,3,4,5,6,7,8,9].map(n => '<div data-n="' + n + '"' + (n === S.rol[i] ? ' class="on"' : '') + '>' + n + '</div>').join('') + '<div class="pd0"></div></div></div>';
   o += '<div class="rolw"><div class="lab">' + (ps.length + 1) + 'ª BANDA · PESO INFORMADO PELO FRIGORÍFICO</div><div class="pdLb0">Gire os números até o peso informado</div><div class="pdLcd"><small>Peso kg</small><div class="pdDig" id="lcd">' + lcdHtml() + '</div></div>' +
@@ -652,7 +652,7 @@ function telaFrProd(f) {
   const p = prodC(S.plC), car = p.desenho === 'fr_carcaca', v = rolVal(), tot = S.frPes.reduce((a, z) => a + z.kg, 0);
   let o = hdr('Receber ' + p.nome.toLowerCase(), f.nome + ' · ' + diaTxt(S.gdDia || S.est.hoje).toLowerCase(), ['voltar', 'Voltar']) + '<div class="w">';
   if (S.erro) o += '<div class="err">' + esc(S.erro) + '</div>';
-  o += '<div class="card" style="flex-direction:row;align-items:center;gap:12px">' + des(p.desenho, 56) + '<div style="flex:1"><b style="font-size:16px">' + esc(p.nome) + '</b>' + (veAcerto() ? '<div class="s">' + brl(p.custo) + ' kg</div>' : '') + '</div></div>';
+  o += '<div class="card" style="flex-direction:row;align-items:center;gap:12px">' + des(p.desenho, 56) + '<div style="flex:1"><b style="font-size:16px">' + esc(p.nome) + '</b>' + (veAcerto() && !car ? '<div class="s">' + brl(p.custo) + ' kg</div>' : '') + '</div></div>';
   if (car) {
     o += frTipoSeg();
     o += '<div class="card" style="gap:8px"><div class="lab">' + (S.frPes.length + 1) + 'ª BANDA · FOTO DA BALANÇA (OPCIONAL)</div>';
