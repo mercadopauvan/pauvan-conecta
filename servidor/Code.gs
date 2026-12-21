@@ -236,7 +236,8 @@ function recebimentos_(forn) {
     if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo),
       val: txt_(r.validade) ? txt_(r.validade).split(';').map(function (z) { var q = z.split(':'); return { v: q[0], pc: num_(q[1]) }; }) : [],
       pes: txt_(r.pesagens) ? txt_(r.pesagens).split(';').map(function (z) { var q = z.split('|'); return { kg: num_(q[0]), foto: q[1] || '' }; }) : [],
-      tara: txt_(r.tara) ? txt_(r.tara).split(';').map(function (z) { var q = z.split('|'); return { h: num_(q[0]), kg: num_(q[1]), n: num_(q[2]), foto: q[3] || '' }; }) : [] });
+      frig: txt_(r.tara) === 'FRIG',
+      tara: txt_(r.tara) && txt_(r.tara) !== 'FRIG' ? txt_(r.tara).split(';').map(function (z) { var q = z.split('|'); return { h: num_(q[0]), kg: num_(q[1]), n: num_(q[2]), foto: q[3] || '' }; }) : [] });
   });
   return { receb: receb, un: un, pl: pl };
 }
@@ -447,6 +448,12 @@ function agir_(a, req, quem) {
         var ps = (i.pes || []).map(function (z) { return { kg: Math.round(num_(z.kg) * 1000) / 1000, foto: /^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9_-]+\.jpg$/.test(String(z.foto || '')) ? String(z.foto) : '' }; }).filter(function (z) { return z.kg > 0; });
         if (!p || !ps.length) return;
         if (ps.some(function (z) { return z.kg > 999; })) throw new Error('Peso inválido em ' + txt_(p.nome) + '.');
+        if (i.frig) { // carcaça sem pesagem local: peso de cada carcaça informado pelo frigorífico, sem foto e sem tara
+          if (txt_(p.desenho) !== 'fr_carcaca') throw new Error('Só a carcaça pode ser lançada sem pesagem local.');
+          lp.push({ id: idp, fornecedor: txt_(fp.id), dia: dp, em: agp, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: Math.round(ps.reduce(function (a, z) { return a + z.kg; }, 0) * 1000) / 1000, pecas: '', troca: '', custo: num_(p.custo), custo_ant: num_(p.custo),
+            pesagens: ps.map(function (z) { return String(z.kg); }).join(';'), tara: 'FRIG' });
+          return;
+        }
         var kgf = Math.round(ps.reduce(function (a, z) { return a + z.kg; }, 0) * 1000) / 1000;
         // tara dos carregadores (carcaça): cada um com o peso dele e quantas bandas carregou
         var tr = (i.tara || []).map(function (t) { return { h: Math.floor(num_(t.h)), kg: Math.round(num_(t.kg) * 1000) / 1000, n: Math.floor(num_(t.n)), foto: /^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9_-]+\.jpg$/.test(String(t.foto || '')) ? String(t.foto) : '' }; });
