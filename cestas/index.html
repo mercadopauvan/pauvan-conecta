@@ -233,11 +233,15 @@ document.addEventListener('click', async ev => {
   if (a === 'editar') { const c = S.cestas.find(x => x.id === S.ver); S.ed = { id: c.id, nome: c.nome, itens: c.itens.map(i => Object.assign({}, i)) }; S.tela = 'montar'; S.erro = S.msg = ''; }
   if (a === 'del') { const it = S.ed.itens[+k]; if (confirm('Excluir ' + it.desc + ' da cesta?')) { S.ed.itens.splice(+k, 1); S.ed.ult = -1; S.msg = 'Excluído: ' + it.desc; } }
   if (a === 'cam') { abrirCam(); return; }
-  if (a === 'emb') { // uma embalagem por cesta: tocar troca; tocar de novo na escolhida tira
+  if (a === 'emb') { // tocar escolhe; tocar de novo na escolhida tira; mais de uma embalagem pede confirmação
     const e = S.ed, m = S.emb.find(x => x.k === k), ja = e.itens.some(i => i.k === k);
-    e.itens = e.itens.filter(i => !isEmb(i.k));
-    if (!ja && m) { e.itens.unshift({ k: m.k, desc: m.desc, preco: m.preco, qtd: 1 }); S.msg = m.desc + ' escolhida'; } else S.msg = 'Cesta sem embalagem';
-    S.erro = ''; e.ult = ja ? -1 : 0;
+    if (ja) { e.itens = e.itens.filter(i => i.k !== k); S.msg = (m ? m.desc : 'Embalagem') + ' retirada'; e.ult = -1; }
+    else if (m) {
+      const tem = e.itens.filter(i => isEmb(i.k));
+      if (tem.length && !confirm('Esta cesta já tem: ' + tem.map(i => i.desc).join(', ') + '.\n\nQuer colocar TAMBÉM a ' + m.desc + '? A cesta vai ficar com ' + (tem.length + 1) + ' embalagens.')) { render(); return; }
+      e.itens.unshift({ k: m.k, desc: m.desc, preco: m.preco, qtd: 1 }); S.msg = m.desc + (tem.length ? ' adicionada (' + (tem.length + 1) + ' embalagens)' : ' escolhida'); e.ult = 0;
+    }
+    S.erro = '';
   }
   if (a === 'fin') {
     const e = S.ed; if (!e.nome.trim()) { S.erro = 'Dê um nome para a cesta.'; render(); return; }
