@@ -79,6 +79,7 @@ button{cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
 .emb button.on small{color:var(--g)}
 .tagE{font-size:10px;font-weight:800;color:var(--g);background:var(--ok);border-radius:5px;padding:2px 6px;align-self:flex-start}
 .demo{background:var(--amb);color:var(--am);font-size:12px;font-weight:700;padding:7px 18px;text-align:center}
+.sug{display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:13px}.sug span{flex:1}.sug button{border:1px solid #c8102e;background:#fff;color:#c8102e;border-radius:8px;padding:6px 9px;font-weight:700;font-size:12px}
 </style>
 </head>
 <body>
@@ -92,6 +93,14 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = v => 'R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dh = s => { const d = new Date(s); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+const NOMES_SUG = ["Cesta Estrela de Belém", "Cesta Noite Feliz", "Cesta Sinos de Natal", "Cesta Luz do Natal", "Cesta Brilho de Natal", "Cesta Ceia Abençoada", "Cesta Mesa Farta", "Cesta Sabor de Natal", "Cesta Doce Natal", "Cesta Encanto de Natal", "Cesta Magia do Natal", "Cesta Paz e Amor", "Cesta Esperança", "Cesta Renovação", "Cesta Ano Novo Feliz", "Cesta Prosperidade", "Cesta Abundância", "Cesta Harmonia", "Cesta Alegria de Natal", "Cesta Sorriso", "Cesta Abraço", "Cesta Abraço Apertado", "Cesta Coração Quentinho", "Cesta Lembrança Especial", "Cesta Presente Perfeito", "Cesta Doce Lembrança", "Cesta Sabores da Festa", "Cesta Festa em Família", "Cesta Reencontro", "Cesta União", "Cesta Laços de Amor", "Cesta Laço Dourado", "Cesta Fita Vermelha", "Cesta Bengala Doce", "Cesta Pinheirinho", "Cesta Guirlanda", "Cesta Papai Noel", "Cesta Trenó Mágico", "Cesta Renas do Norte", "Cesta Neve Doce", "Cesta Floco de Neve", "Cesta Estrela Guia", "Cesta Anjo da Guarda", "Cesta Bênção", "Cesta Fé e Alegria", "Cesta Gratidão e Fé", "Cesta Ceia Especial", "Cesta Mimo de Natal", "Mimo Doce", "Mimo Especial", "Mimo do Coração", "Mimo Encantado", "Cesta Delícia", "Cesta Gostosura", "Cesta Pura Alegria", "Cesta Momento Feliz", "Cesta Tempo Bom", "Cesta Boas Vindas", "Cesta Família Unida", "Cesta Lar Doce Lar", "Cesta Calor Humano", "Cesta Ternura", "Cesta Doçura", "Cesta Carinho Especial", "Cesta Amizade Verdadeira", "Cesta Amigo Secreto", "Cesta Parceria", "Cesta Obrigado", "Cesta Reconhecimento", "Cesta Vitória", "Cesta Conquista", "Cesta Celebração", "Cesta Brinde", "Cesta Tim-Tim", "Cesta Virada Feliz", "Cesta Réveillon", "Cesta Fogos de Alegria", "Cesta Meia-Noite", "Cesta Dezembro", "Cesta Colniza em Festa", "Cesta Pauvan Natal", "Cesta Sonho de Natal", "Cesta Noite Estrelada", "Cesta Presépio", "Cesta Luzes da Cidade", "Cesta Castanha e Mel", "Cesta Panetone Feliz", "Cesta Chocolate Quente", "Cesta Doce Encontro", "Cesta Primavera do Coração"];
+const normN = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^(cestas?|mimo)\s+(d[aoe]s?\s+)?/, '').replace(/\s+/g, ' ').trim();
+function sugNome() { // nome ainda não usado em nenhuma cesta; sorteia entre os livres
+  const usados = new Set((S.cestas || []).map(c => normN(c.nome)));
+  const livres = NOMES_SUG.filter(n => !usados.has(normN(n)));
+  if (!livres.length) return '';
+  return livres[Math.floor(Math.random() * livres.length)];
+}
 const isEmb = k => S.emb.some(m => m.k === k);
 const somaCents = its => its.reduce((s, i) => s + Math.round(i.preco * 100) * i.qtd, 0) / 100; // soma exata, sem arredondar a cesta
 const ST = { montada: ['Montada', 'c1'], cadastrada: ['Cadastrada no Plenus', 'c2'], etiqueta: ['Etiqueta impressa', 'c3'] };
@@ -152,7 +161,8 @@ function telaLista() {
 function telaMontar() {
   const e = S.ed, tot = somaCents(e.itens), q = e.itens.reduce((s, i) => s + i.qtd, 0);
   return hdr(e.id ? 'Editar cesta' : 'Montar cesta', e.id ? 'As mudanças voltam a cesta para "Montada"' : 'Bipe os produtos da cesta', 'lista') + '<div class="w">' +
-    '<div class="lab">NOME DA CESTA</div><input class="in" id="nome" placeholder="Ex.: Cesta Natal Família" value="' + esc(e.nome) + '">' +
+    '<div class="lab">NOME DA CESTA</div><input class="in" id="nome" placeholder="' + esc(e.sug ? 'Sugestão: ' + e.sug : 'Nome da cesta') + '" value="' + esc(e.nome) + '">' +
+    (!e.id && e.sug && !e.nome ? '<div class="sug"><span>💡 Sugestão: <b>' + esc(e.sug) + '</b></span><button data-a="usug">USAR</button><button data-a="osug">OUTRA</button></div>' : '') +
     (S.emb.length ? '<div class="lab">EMBALAGEM</div><div class="emb">' + S.emb.map(m => '<button class="' + (e.itens.some(i => i.k === m.k) ? 'on' : '') + '" data-a="emb" data-k="' + esc(m.k) + '">' + esc(m.desc.replace(/^EMBALAGEM\s*/i, 'Embalagem ')) + '<small>' + brl(m.preco) + '</small></button>').join('') + '</div>' : '') +
     '<div class="lab">BIPAR PRODUTO</div><div class="bip"><input class="in" id="cod" inputmode="numeric" placeholder="Bipe ou digite o código"><button class="cam" data-a="cam" title="Ler com a câmera">📷</button></div>' +
     (S.erro ? '<div class="err">' + esc(S.erro) + '</div>' : S.msg ? '<div class="ok">' + esc(S.msg) + '</div>' : '') +
@@ -228,11 +238,13 @@ document.addEventListener('click', async ev => {
   if (a === 'camfecha') { pararCam(); }
   if (a === 'lista') { S.tela = 'lista'; S.erro = S.msg = ''; await carregar(); }
   if (a === 'fil') S.filtro = k;
-  if (a === 'nova') { S.ed = { id: null, nome: '', itens: [] }; S.tela = 'montar'; S.erro = S.msg = ''; }
+  if (a === 'nova') { S.ed = { id: null, nome: '', itens: [], sug: sugNome() }; S.tela = 'montar'; S.erro = S.msg = ''; }
   if (a === 'abrir') { S.ver = +k; S.tela = 'ver'; S.msg = ''; }
   if (a === 'editar') { const c = S.cestas.find(x => x.id === S.ver); S.ed = { id: c.id, nome: c.nome, itens: c.itens.map(i => Object.assign({}, i)) }; S.tela = 'montar'; S.erro = S.msg = ''; }
   if (a === 'del') { const it = S.ed.itens[+k]; if (confirm('Excluir ' + it.desc + ' da cesta?')) { S.ed.itens.splice(+k, 1); S.ed.ult = -1; S.msg = 'Excluído: ' + it.desc; } }
   if (a === 'cam') { abrirCam(); return; }
+  if (a === 'usug') { S.ed.nome = S.ed.sug; }
+  if (a === 'osug') { const at = S.ed.sug; let n = sugNome(), t = 0; while (n === at && t++ < 20) n = sugNome(); S.ed.sug = n; }
   if (a === 'emb') { // tocar escolhe; tocar de novo na escolhida tira; mais de uma embalagem pede confirmação
     const e = S.ed, m = S.emb.find(x => x.k === k), ja = e.itens.some(i => i.k === k);
     if (ja) { e.itens = e.itens.filter(i => i.k !== k); S.msg = (m ? m.desc : 'Embalagem') + ' retirada'; e.ult = -1; }
