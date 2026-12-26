@@ -232,7 +232,7 @@ function recebimentos_(forn) {
       if (t === 'KG') { x.pesagens = txt_(r.pesagens).split(';').map(num_).filter(function (v) { return v > 0; }); x.custo = num_(r.custo); x.custo_ant = num_(r.custo_ant); receb.push(x); }
       else { x.itens = []; (t === 'PL' ? pl : un).push(x); }
     }
-    if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), custo: num_(r.custo), custo_ant: num_(r.custo_ant), val: txt_(r.validade).split(':')[0] || '' });
+    if (t === 'UN') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), qtd: num_(r.qtd), troca: num_(r.troca), custo: num_(r.custo), custo_ant: num_(r.custo_ant), val: txt_(r.validade).split(':')[0] || '' });
     if (t === 'PL') x.itens.push({ codigo: txt_(r.codigo), nome: txt_(r.nome), kg: num_(r.qtd), pecas: num_(r.pecas), troca: num_(r.troca), custo: num_(r.custo),
       val: txt_(r.validade) ? txt_(r.validade).split(';').map(function (z) { var q = z.split(':'); return { v: q[0], pc: num_(q[1]) }; }) : [],
       pes: txt_(r.pesagens) ? txt_(r.pesagens).split(';').map(function (z) { var q = z.split('|'); return { kg: num_(q[0]), foto: q[1] || '' }; }) : [],
@@ -424,13 +424,22 @@ function agir_(a, req, quem) {
         var p = prs.filter(function (x) { return txt_(x.codigo) === String(i.codigo); })[0], q = Math.floor(num_(i.qtd));
         if (!p || !(q > 0)) return;
         if (q > 999) throw new Error('Quantidade inválida.');
+        // troca (Doces Tia Marina, 26/12/2026): parte do que chegou repõe avaria/vencido lançado antes; não entra na nota (qtd = cobrado)
+        var tq = Math.max(0, Math.floor(num_(i.troca)));
+        if (tq) {
+          var pendT = ler_('PERCAS').filter(function (x) { return txt_(x.fornecedor) === txt_(fr.id) && txt_(x.troca) === 'PENDENTE' && txt_(x.codigo) === txt_(p.codigo); })
+            .reduce(function (s, x) { return s + (txt_(x.pend) === '' ? num_(x.qtd) : num_(x.pend)); }, 0);
+          if (tq > q) throw new Error('A troca não pode ser maior que o recebido.');
+          if (tq > pendT) throw new Error('Só há ' + pendT + ' ' + txt_(p.nome) + ' para trocar.');
+          baixaTroca_(txt_(fr.id), txt_(p.codigo), tq, agr);
+        }
         // validade no recebimento (ovos da Regina): obrigatória, vai para a planilha de validade
         var vu = String(i.val || '').slice(0, 10);
         if (txt_(fr.id) === 'regina') {
           var vlu = (Number(dr.slice(0, 4)) + 2) + dr.slice(4);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(vu) || vu < dr || vu > vlu) throw new Error('Coloque a validade de ' + txt_(p.nome) + '.');
         } else vu = '';
-        lr.push({ id: idr, fornecedor: txt_(fr.id), dia: dr, em: agr, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: q, custo: preco_(i.custo), custo_ant: preco_(i.custo_ant || i.custo), validade: vu ? vu + ':' + q : '' });
+        lr.push({ id: idr, fornecedor: txt_(fr.id), dia: dr, em: agr, por: quem.nome, codigo: txt_(p.codigo), nome: txt_(p.nome), qtd: q - tq, custo: preco_(i.custo), custo_ant: preco_(i.custo_ant || i.custo), validade: vu ? vu + ':' + q : '', troca: tq || '' });
       });
       if (!lr.length) throw new Error('Conte pelo menos um produto.');
     }
