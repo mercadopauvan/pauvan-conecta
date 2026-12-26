@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Função "conecta" do Pauvan Conecta no Supabase (v15, 12/12/2026: leitura do peso da foto pelo Gemini). Roda o Code.gs do Conecta (mesmas regras) sobre o banco.
+// Função "conecta" do Pauvan Conecta no Supabase (v16, 26/12/2026: leitura do peso com plano B e inversão automática dos leitores; v15: leitura pelo Gemini). Roda o Code.gs do Conecta (mesmas regras) sobre o banco.
 // O PIN continua sendo conferido no App Pauvan; a planilha PAUVAN CONECTA vira espelho (o Apps Script copia do banco).
 import { criarEnv, embrulhar } from './shim.js';
 
@@ -88,7 +88,8 @@ async function espelhar() { // a planilha PAUVAN CONECTA copia o que mudou
 async function teste(req) {
   const t = await chave('SUPA_TESTE');
   if (!t || req.teste !== t) return { ok: false, erro: 'teste não liberado' };
-  if (req.lerFoto) return { ok: true, kg: await lerPeso(String(req.lerFoto)) };
+  if (req.lerPath) { const r = await fetch(`${SB}/storage/v1/object/conecta-fotos/${String(req.lerPath)}`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } }); if (!r.ok) return { ok: false, erro: 'foto ' + r.status }; const u = new Uint8Array(await r.arrayBuffer()); let bs = ''; for (let i = 0; i < u.length; i += 0x8000) bs += String.fromCharCode(...u.subarray(i, i + 0x8000)); const m = req.modelo === 'A' ? MODELO_A : MODELO_B, t0 = Date.now(); let kg = null, erro = ''; try { kg = await lerPeso(btoa(bs), m); } catch (e) { erro = String(e.message || e); } return { ok: true, kg, via: m, ms: Date.now() - t0, erro }; }
+  if (req.lerFoto) { const m = req.modelo === 'A' ? MODELO_A : MODELO_B, t0 = Date.now(); let kg = null, erro = ''; try { kg = await lerPeso(String(req.lerFoto), m); } catch (e) { erro = String(e.message || e); } return { ok: true, kg, via: m, ms: Date.now() - t0, erro }; }
   if (req.req) return executar((m) => m.rodar(req.req), req.pinNome ? { nome: req.pinNome } : null);
   return executar((m) => m.estadoDe(req.quem));
 }
@@ -112,27 +113,62 @@ async function fotoSubir(req) {
   if (bin[0] !== 0xff || bin[1] !== 0xd8) throw new Error('A foto precisa ser JPG.');
   const dia = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10), nome = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
   const path = `${forn}/${dia}/${nome}.jpg`;
-  const [r, kg] = await Promise.all([
-    fetch(`${SB}/storage/v1/object/conecta-fotos/${path}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'image/jpeg' }, body: bin }),
-    req.ler ? lerPeso(b64).catch(() => null) : Promise.resolve(undefined),
-  ]);
+  const r = await fetch(`${SB}/storage/v1/object/conecta-fotos/${path}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'image/jpeg' }, body: bin });
   if (!r.ok) throw new Error('Não consegui guardar a foto (' + r.status + ').');
   const out = { ok: true, foto: path };
-  if (req.ler) out.kg = kg;
+  if (req.ler) { const x = await lerComLeitor(path, 0, b64).catch(() => null); out.kg = x ? x.kg : null; if (x) out.via = x.via; } // telas antigas (ainda abertas) que mandam ler junto
   return out;
 }
-// lê o peso do visor da balança pela foto (Gemini); devolve número em kg ou null
-async function lerPeso(b64) {
-  const k = await chave('SUPA_GEMINI'); if (!k) return null;
+// v16 (Celio 26/12/2026): dois leitores. A = gemini-flash-latest, B = gemini-3.5-flash-lite. A ordem fica em conecta.leitor (inv = B é o principal)
+// e inverte sozinha quando, nas últimas 5 fotos, só o reserva resolveu (vale nos dois sentidos). Cada leitura fica anotada em conecta.leituras.
+const MODELO_A = 'gemini-flash-latest', MODELO_B = 'gemini-3.5-flash-lite';
+async function fotoLer(req) {
+  await doMercado(req);
+  const path = String(req.foto || ''), plano = Number(req.plano) === 1 ? 1 : 0;
+  if (!FOTO_RE.test(path)) throw new Error('Foto inválida.');
+  const r = await fetch(`${SB}/storage/v1/object/conecta-fotos/${path}`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } });
+  if (!r.ok) throw new Error('Foto não encontrada.');
+  const u = new Uint8Array(await r.arrayBuffer()); let bs = ''; for (let i = 0; i < u.length; i += 0x8000) bs += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  const x = await lerComLeitor(path, plano, btoa(bs));
+  return { ok: true, kg: x.kg, via: x.via, plano };
+}
+async function lerComLeitor(path, plano, b64) {
+  const o = await rpc('conecta_leitor_ordem', {}).catch(() => ({ inv: true }));
+  const modelo = (plano === 1) !== !!(o && o.inv) ? MODELO_B : MODELO_A;
+  const t0 = Date.now(); let kg = null, erro = '';
+  try { kg = await lerPeso(b64, modelo); if (!(kg > 0)) erro = 'não leu o número'; } catch (e) { erro = String((e && e.message) || e).slice(0, 200); }
+  const ms = Date.now() - t0;
+  await rpc('conecta_leitor_registrar', { p_foto: path, p_plano: plano, p_modelo: modelo, p_ok: kg > 0, p_ms: ms, p_kg: kg > 0 ? kg : null, p_erro: erro || null }).catch((e) => console.error(e));
+  return { kg: kg > 0 ? kg : null, via: modelo, ms };
+}
+// lê o peso do visor da balança pela foto com UM modelo; devolve número em kg ou null.
+// Repete uma vez só se a recusa (429/500/503) vier rápida (< 12 s); resposta demorada não é repetida. Corta em 70 s.
+async function lerPeso(b64, modelo) {
+  const k = await chave('SUPA_GEMINI'); if (!k) throw new Error('sem chave do Gemini');
+  const m = modelo || MODELO_B;
   const corpo = { contents: [{ parts: [{ text: 'Foto do visor de uma balança. Leia o número de peso mostrado no visor (em kg, com as casas decimais que aparecem). Se não der para ler com certeza, use null. Responda só JSON: {"kg": numero ou null}' }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } };
-  for (const m of ['gemini-3.5-flash-lite', 'gemini-3.5-flash']) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-    if (!r.ok) continue;
+  for (let tent = 0; tent < 2; tent++) {
+    const t0 = Date.now(), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 70000);
+    let r;
+    try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ac.signal }); }
+    catch (e) { clearTimeout(tm); throw new Error(ac.signal.aborted ? 'passou de 70 s' : 'sem conexão com o Gemini'); }
+    clearTimeout(tm);
+    if (!r.ok) {
+      if (tent === 0 && [429, 500, 503].includes(r.status) && Date.now() - t0 < 12000) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+      throw new Error('Gemini ' + r.status);
+    }
     const j = await r.json().catch(() => ({}));
     const t = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text) || '';
     try { const kg = Number(JSON.parse(t).kg); return kg > 0 && kg < 1000 ? Math.round(kg * 1000) / 1000 : null; } catch (_e) { return null; }
   }
   return null;
+}
+async function leitorAviso(req) {
+  const nome = await doMercado(req);
+  if (String(nome).toLowerCase() !== 'celio') return { ok: true };
+  if (req.visto) { await rpc('conecta_leitor_visto', {}); return { ok: true }; }
+  const o = await rpc('conecta_leitor_ordem', {});
+  return { ok: true, aviso: (o && o.aviso) || '' };
 }
 async function fotoVer(req) {
   await doMercado(req);
@@ -146,7 +182,7 @@ async function fotoVer(req) {
 
 async function tratar(req) {
   if (req.acao === 'supaTeste') return teste(req);
-  if (req.acao === 'foto_subir' || req.acao === 'foto_ver') { try { return await (req.acao === 'foto_subir' ? fotoSubir(req) : fotoVer(req)); } catch (e) { return { ok: false, erro: String((e && e.message) || e) }; } }
+  if (req.acao === 'foto_subir' || req.acao === 'foto_ver' || req.acao === 'foto_ler' || req.acao === 'leitor_aviso') { try { return await (req.acao === 'foto_subir' ? fotoSubir(req) : req.acao === 'foto_ler' ? fotoLer(req) : req.acao === 'leitor_aviso' ? leitorAviso(req) : fotoVer(req)); } catch (e) { return { ok: false, erro: String((e && e.message) || e) }; } }
   if (/^supa/.test(String(req.acao || ''))) return { ok: false, erro: 'ação interna' };
   const pinR = await resolverPin(req);
   return executar((m) => m.rodar(req), pinR);
