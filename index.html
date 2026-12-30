@@ -1046,7 +1046,7 @@ function telaForn() {
     o += '<button class="btn" data-a="pedir"' + (somaQ() ? '' : ' disabled') + '>ENVIAR PEDIDO</button>';
   } else if (semPed(f) && (S.aba === 'receber' || S.aba === 'pedidos')) {
     const tp = S.est.percas.filter(x => x.fornecedor === S.forn && x.troca === 'PENDENTE');
-    if (tp.length) o += '<div class="card" style="background:var(--amb)"><div class="lab" style="color:var(--am)">' + (merc ? 'TROCA PENDENTE' : 'LEVAR DE TROCA NA PRÓXIMA ENTREGA') + '</div>' + tp.map(x => { const pr = S.est.produtos.find(y => y.codigo === x.codigo) || {}; return '<div class="kv" style="align-items:center"><span style="display:flex;align-items:center;gap:10px">' + des(pr.desenho, 40) + esc(x.nome) + '</span><b>' + x.pend + ' · ' + esc(x.motivo.toLowerCase()) + '</b></div>'; }).join('') + '</div>';
+    if (tp.length) o += '<div class="card" style="background:var(--amb)"><div class="lab" style="color:var(--am)">' + (merc ? 'TROCA PENDENTE' : 'LEVAR DE TROCA NA PRÓXIMA ENTREGA') + '</div>' + tp.map(x => { const pr = S.est.produtos.find(y => y.codigo === x.codigo) || {}; return '<div class="kv" style="align-items:center"><span style="display:flex;align-items:center;gap:10px">' + des(pr.desenho, 40) + esc(x.nome) + '</span><b>' + x.pend + ' · ' + esc(x.motivo.toLowerCase()) + '</b></div>'; }).join('') + (merc ? '<button class="btn zap" style="min-height:44px;font-size:14px" data-a="trocaZap">ENVIAR RESUMO NO WHATSAPP</button>' : '') + '</div>';
     if (!merc && intr()) { const em = intr().em;
       o += '<div class="card" style="border:2px solid #E7B26B"><div class="kv"><b style="text-align:left;font-size:17px">Pedido do mercado</b><span class="chip a">NOVO</span></div><div class="s">Feito ' + diaTxt(em.slice(0, 10)).toLowerCase() + ' às ' + esc(em.slice(11)) + '</div><button class="btn" data-a="nova">SEPARAR O PEDIDO</button></div>'; }
     else if (!merc) o += '<button class="btn" data-a="nova">LANÇAR ENTREGA DE HOJE</button>';
@@ -1291,6 +1291,12 @@ const AC = {
   async mesPercaOk() { const it = prods().filter(p => S.cnt[p.codigo] > 0).map(p => ({ codigo: p.codigo, qtd: S.cnt[p.codigo] })); if (!it.length) return;
     if (await chamar('perca_lancar', { fornecedor: S.forn, motivo: S.motivo || 'Avaria', itens: it })) navVoltar(null, { tela: 'forn' }); },
   trc(k) { const [c, n] = k.split('|'); S.trc = S.trc || {}; S.trc[c] = Math.max(0, (S.trc[c] || 0) + (+n)); const y = window.scrollY; render(); window.scrollTo(0, y); },
+  trocaZap() { // 30/12/2026 (Iogurte Soares): resumo das avarias/vencidos com troca pendente, para o WhatsApp do fornecedor
+    const f = fornAtual(), tp = (S.est.percas || []).filter(x => x.fornecedor === f.id && x.troca === 'PENDENTE').sort((a, b) => a.data < b.data ? -1 : 1); if (!tp.length) return;
+    const tot = {}; tp.forEach(x => { tot[x.nome] = (tot[x.nome] || 0) + x.pend; });
+    const t = '*Mercado Pauvan · avaria e vencido*\n' + dataLonga(S.est.hoje) + '\n' + f.nome + '\n\n' + tp.map(x => '• ' + dm(x.data) + ' · ' + x.motivo.toLowerCase() + ': ' + x.pend + ' ' + x.nome).join('\n') +
+      '\n\n*Trocar na próxima entrega:*\n' + Object.keys(tot).map(n => '• ' + tot[n] + ' ' + n).join('\n') + '\n\nTotal: ' + tp.reduce((a, x) => a + x.pend, 0) + ' unidades (troca pelo mesmo produto).';
+    try { navigator.clipboard.writeText(t); } catch (e) {} window.open(zapUnF(f) + encodeURIComponent(t), '_blank'); },
   percaZap(k) { const f = fornAtual(), x = (S.est.percas || []).find(p => p.id === k); if (!x) return;
     const t = '*Mercado Pauvan · ' + (x.motivo || 'avaria').toLowerCase() + '*\n' + dataLonga(x.data) + '\n' + f.nome + '\n\n• ' + x.nome + ': ' + x.qtd + ' un (' + (x.motivo || '').toLowerCase() + ')\n\nPor favor, repor ' + (x.qtd === 1 ? 'esta unidade' : 'estas ' + x.qtd + ' unidades') + ' na próxima entrega (troca pelo mesmo produto, sem cobrança).\nLançado por ' + x.por + '.';
     try { navigator.clipboard.writeText(t); } catch (e) {} window.open(zapUnF(f) + encodeURIComponent(t), '_blank'); },
